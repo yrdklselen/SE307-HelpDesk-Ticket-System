@@ -10,10 +10,10 @@
 
 | Name | Student no. | GitHub username |
 |---|---|---|
-| Selenur Yurdakul | To be added | @yrdklselen |
-| Yağmur Doğan | To be added | To be added |
-| Nisa Bahar Ciğer | To be added | To be added |
-| Hasan Furkan Hendan | To be added | To be added |
+| Selenur Yurdakul | 230201066 | @yrdklselen |
+| Yağmur Doğan | 230201054 | @nisabaharciger |
+| Nisa Bahar Ciğer | 230201076 | @Yağmur-Doğan |
+| Hasan Furkan Hendan | 230201031 | @Furkanhendan |
 
 ## What the project does
 
