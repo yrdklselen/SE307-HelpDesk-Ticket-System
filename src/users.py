@@ -1,8 +1,7 @@
 import sqlite3
 from datetime import datetime, timezone
 from database import get_connection
-from werkzeug.security import generate_password_hash
-
+from werkzeug.security import generate_password_hash, check_password_hash
 
 def create_user(username, password, role):
     username = username.strip()
@@ -71,4 +70,60 @@ def get_user_by_username(username):
         return cursor.fetchone()
 
     finally:
-        connection.close()        
+        connection.close()    
+
+def authenticate_user(username, password):
+    username = username.strip()
+
+    if not username or not password:
+        return None
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.execute("""
+            SELECT id, username, password_hash, role,
+                   is_active, created_at
+            FROM users
+            WHERE username = ?
+        """, (username,))
+
+        user = cursor.fetchone()
+
+        if user is None:
+            return None
+
+        if not user["is_active"]:
+            return None
+
+        if not check_password_hash(user["password_hash"], password):
+            return None
+
+        return {
+            "id": user["id"],
+            "username": user["username"],
+            "role": user["role"],
+            "is_active": user["is_active"],
+            "created_at": user["created_at"]
+        }
+
+    finally:
+        connection.close()     
+
+
+def deactivate_user(user_id):
+    connection = get_connection()
+
+    try:
+        cursor = connection.execute("""
+            UPDATE users
+            SET is_active = 0
+            WHERE id = ? AND is_active = 1
+        """, (user_id,))
+
+        connection.commit()
+        return cursor.rowcount > 0
+
+    finally:
+        connection.close()
+                
