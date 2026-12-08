@@ -29,6 +29,7 @@ def create_user(username, password, role):
 
         connection.commit()
         return cursor.lastrowid
+
     except sqlite3.IntegrityError as error:
         connection.rollback()
 
@@ -36,5 +37,38 @@ def create_user(username, password, role):
             raise ValueError("Username already exists.") from error
 
         raise
+
     finally:
         connection.close()
+
+
+def get_user_by_id(user_id):
+    connection = get_connection()
+
+    try:
+        cursor = connection.execute("""
+            SELECT id, username, role, is_active, created_at
+            FROM users
+            WHERE id = ?
+        """, (user_id,))
+
+        return cursor.fetchone()
+
+    finally:
+        connection.close()
+
+def get_user_by_username(username):
+    username = username.strip()
+    connection = get_connection()
+
+    try:
+        cursor = connection.execute("""
+            SELECT id, username, role, is_active, created_at
+            FROM users
+            WHERE username = ?
+        """, (username,))
+
+        return cursor.fetchone()
+
+    finally:
+        connection.close()        
