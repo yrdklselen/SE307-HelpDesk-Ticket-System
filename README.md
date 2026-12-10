@@ -103,7 +103,9 @@ python seed_data.py
 python app.py
 ```
 
-Note: The database and user management modules have been implemented. Full Flask application integration is still in progress. The complete application run instructions will be verified after integration.
+Note: The database, user management, core ticket management, comments, and activity logging modules have been implemented. Their core backend interactions have been tested successfully.
+
+Full Flask application integration is still in progress. The complete application run instructions will be verified after integration.
 
 ## Database
 
@@ -118,7 +120,7 @@ The database consists of four main tables:
 | comments | Communication between users and support staff |
 | activity_logs | Ticket operation history |
 
-The database includes:
+The database and backend modules include:
 
 - Primary and foreign key constraints
 - Unique usernames
@@ -127,6 +129,29 @@ The database includes:
 - Account deactivation
 - Parameterized SQL queries
 - UTC timestamps
+- Transaction management and rollback
+- Ticket assignment validation
+- First response timestamp tracking
+- Ticket activity logging
+
+### User Roles
+
+| Role | Intended Responsibilities |
+|---|---|
+| Requester | Create support tickets, view their own tickets, and add comments |
+| Agent | Manage support tickets, respond to requests, and update ticket status |
+| Admin | Manage users, ticket assignments, and system operations |
+
+Core backend permission checks have been implemented and tested for selected operations. Full application-level authorization will be verified during Flask integration.
+
+### Database Relationships
+
+- A user can create multiple tickets.
+- An agent can be assigned multiple tickets.
+- A ticket can contain multiple comments.
+- A user can create multiple comments.
+- A ticket can contain multiple activity logs.
+- A user can be associated with multiple activity logs.
 
 Detailed database documentation:
 
@@ -153,17 +178,19 @@ python seed_data.py
 
 Demo usernames and passwords are defined in `seed_data.py`.
 
-These credentials are intended exclusively for local development, testing, and project demonstrations.
+These credentials are intended exclusively for local development, testing, and project demonstrations. They must not be used in a production environment.
 
 The script can be executed multiple times without creating duplicate users.
 
 The generated SQLite database is excluded from version control.
 
-Demo tickets and comments will be added after module integration.
+Demo tickets and comments will be added after further module integration.
 
 ## Automated Testing
 
-The project uses Python's built-in unittest framework.
+The project uses Python's built-in unittest framework to verify individual modules and their interactions.
+
+Tests use isolated temporary SQLite databases to avoid modifying the application database.
 
 ### Run all available tests
 
@@ -183,19 +210,87 @@ python -m unittest discover -s tests -p "test_database.py" -v
 python -m unittest discover -s tests -p "test_users.py" -v
 ```
 
+### Run backend integration tests
+
+```bash
+python -m unittest discover -s tests -p "test_integration.py" -v
+```
+
 ### Verified Test Results
 
-| Test File | Number of Tests | Result |
-|---|---:|---|
-| test_database.py | 6 | Passed |
-| test_users.py | 19 | Passed |
-| Total | 25 | Passed |
+| Test File | Number of Tests | Passed | Failed |
+|---|---:|---:|---:|
+| test_database.py | 6 | 6 | 0 |
+| test_users.py | 19 | 19 | 0 |
+| test_integration.py | 14 | 14 | 0 |
+| Total | 39 | 39 | 0 |
 
-All 25 database and user management tests passed on December 10, 2026.
+All 39 database, user management, and backend integration tests passed successfully.
 
-Tests use temporary databases to avoid modifying the application database.
+### Database Test Coverage
 
-Additional module and integration tests will be completed during development.
+- Database table creation
+- Foreign key enforcement
+- Invalid foreign key prevention
+- Unique username constraints
+- Invalid user role prevention
+- Default user values
+
+### User Management Test Coverage
+
+- User registration
+- Username validation
+- Password validation
+- Password hashing
+- Duplicate username prevention
+- User role validation
+- User lookup by ID
+- User lookup by username
+- Authentication with valid credentials
+- Authentication with invalid credentials
+- Account deactivation
+- Inactive account authentication prevention
+
+### Backend Integration Test Coverage
+
+| No. | Test Scenario | Result |
+|---:|---|---|
+| 1 | Requester ticket creation | Passed |
+| 2 | Correct ticket and user relationship | Passed |
+| 3 | Activity log generation during ticket creation | Passed |
+| 4 | Ticket assignment to an active agent | Passed |
+| 5 | Inactive agent assignment prevention | Passed |
+| 6 | Unauthorized requester assignment prevention | Passed |
+| 7 | Agent comment creation | Passed |
+| 8 | First response timestamp recording | Passed |
+| 9 | First response timestamp preservation | Passed |
+| 10 | Ticket closure | Passed |
+| 11 | Closed ticket comment prevention | Passed |
+| 12 | Unauthorized comment prevention | Passed |
+| 13 | Complete ticket activity history | Passed |
+| 14 | Transaction rollback on activity log failure | Passed |
+
+The integration tests verify the interaction between:
+
+- `database.py`
+- `src/users.py`
+- `src/tickets.py`
+- `src/comments.py`
+- `src/activity_log.py`
+
+The rollback test verifies that a ticket is not saved when its associated activity log operation fails.
+
+### Latest Verified Test Output
+
+```text
+Ran 39 tests in 13.713s
+
+OK
+```
+
+These results verify the tested backend functionality.
+
+Full Flask application integration, session management, application-level authorization, statistics, automatic priority rules, and CSV export require further integration testing.
 
 ## Example output
 
@@ -224,6 +319,8 @@ Screenshots of the working application will be added after implementation.
 | Ticket comments and activity logs | Created by us | Synthetic test data |
 
 No real people's personal data, passwords, or health records will be included in the shared sample dataset.
+
+All demonstration and testing records are generated for educational purposes.
 
 ## Folder structure
 
@@ -265,6 +362,7 @@ SE307-HelpDesk-Ticket-System/
 ├── tests/
 │   ├── test_database.py
 │   ├── test_users.py
+│   ├── test_integration.py
 │   └── test_statistics_automation.py
 │
 ├── docs/
@@ -283,7 +381,7 @@ The following table describes team responsibilities and development contribution
 | Member | Main responsibilities | Main files / parts |
 |---|---|---|
 | Selenur Yurdakul | Flask integration, dashboard, frontend coordination | `app.py`, `src/dashboard.py`, `templates/`, `static/` |
-| Yağmur Doğan | Database design, SQLite implementation, user management, automated testing, demo user generation, database documentation | `database.py`, `src/users.py`, `tests/test_database.py`, `tests/test_users.py`, `seed_data.py`, `docs/database_design.md` |
+| Yağmur Doğan | Database design, SQLite implementation, user management, automated testing, backend integration testing, demo user generation, database documentation | `database.py`, `src/users.py`, `tests/test_database.py`, `tests/test_users.py`, `tests/test_integration.py`, `seed_data.py`, `docs/database_design.md` |
 | Nisa Bahar Ciğer | Ticket management, comments, activity logging | `src/tickets.py`, `src/comments.py`, `src/activity_log.py` |
 | Hasan Furkan Hendan | Response-time statistics, automatic priority rules, CSV export | `src/statistics.py`, `src/priority.py`, `src/export.py`, `tests/test_statistics_automation.py` |
 
@@ -299,6 +397,20 @@ Every member commits their own work using their own GitHub account.
 | Hasan Furkan Hendan | `feature/hasan-statistics` |
 
 Completed features are submitted through pull requests for review before merging into the `main` branch.
+
+### Collaboration Workflow
+
+The team follows a feature-based development workflow:
+
+1. Develop assigned features in individual branches.
+2. Test implemented functionality locally.
+3. Create meaningful Git commits.
+4. Push changes to the corresponding remote branch.
+5. Open a pull request for team review.
+6. Review code and verify module compatibility.
+7. Resolve identified issues.
+8. Merge approved changes into the main branch.
+9. Run integration tests after combining modules.
 
 ## External code, libraries and AI tools
 
@@ -340,11 +452,14 @@ Any additional external resources will be documented during development.
 - [x] Database and user management tests
 - [x] Synthetic demo user generation
 - [x] Database implementation documentation
+- [x] Core ticket management implementation
+- [x] Comments and activity logging implementation
+- [x] Backend integration tests
+- [x] Core database and ticket module compatibility verification
+- [x] All 39 current automated tests passed
 
 ### In Progress
 
-- [ ] Ticket management
-- [ ] Comments and activity logging
 - [ ] Automatic priority rules
 - [ ] Response-time statistics
 - [ ] CSV export
@@ -354,9 +469,13 @@ Any additional external resources will be documented during development.
 
 ### Remaining
 
-- [ ] Module compatibility verification
+- [ ] Statistics and automation module compatibility verification
+- [ ] Application-level authorization verification
+- [ ] Flask session management testing
 - [ ] Demo ticket and comment generation
 - [ ] Full application integration testing
+- [ ] Application screenshots
+- [ ] Clean environment installation and execution verification
 - [ ] Final documentation
 - [ ] Final report
 - [ ] Presentation video
