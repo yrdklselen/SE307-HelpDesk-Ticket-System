@@ -226,7 +226,179 @@ erDiagram
 
 ## 10. Implementation Status
 
-The database schema is currently in the design stage.
+The database schema and core user management module have been implemented.
 
-Database creation, connection management, user management,
-validation, and testing will be implemented during development.
+### Completed Components
+
+- SQLite database initialization
+- Database connection management
+- Four relational database tables
+- Foreign key enforcement
+- Database constraints and input validation
+- Secure password hashing
+- User registration and authentication
+- User lookup by ID and username
+- Account deactivation
+- Automated database and user management tests
+- Synthetic demo user generation
+
+### Pending Components
+
+- Integration with ticket management
+- Integration with comments and activity logging
+- Integration with statistics and automatic priority rules
+- Flask session management and role-based access control
+- Demo ticket and comment generation
+- End-to-end integration testing
+
+## 11. User Management Module
+
+The user management functions are implemented in `src/users.py`.
+
+| Function | Purpose |
+|---|---|
+| create_user | Creates a user with a securely hashed password |
+| get_user_by_id | Retrieves a user by ID |
+| get_user_by_username | Retrieves a user by username |
+| authenticate_user | Validates login credentials |
+| deactivate_user | Deactivates a user account |
+
+### Security Measures
+
+- Passwords are hashed using Werkzeug.
+- Password hashes are excluded from public user results.
+- Usernames must be unique and non-empty.
+- Passwords must contain at least eight characters.
+- Only valid user roles are accepted.
+- Inactive users cannot authenticate.
+- SQL queries use parameterized statements.
+
+Application-level authorization must be enforced during Flask integration.
+
+## 12. Automated Testing
+
+Automated tests are implemented using Python's unittest module.
+
+| Test File | Number of Tests | Result |
+|---|---:|---|
+| tests/test_database.py | 6 | Passed |
+| tests/test_users.py | 19 | Passed |
+| Total | 25 | Passed |
+
+### Database Tests
+
+- Database table creation
+- Foreign key enforcement
+- Invalid foreign key rejection
+- Duplicate username rejection
+- Invalid user role rejection
+- Default user values
+
+### User Management Tests
+
+- User registration
+- Password hashing
+- Input validation
+- Duplicate username handling
+- User lookup
+- Authentication
+- Account deactivation
+- Inactive account login prevention
+
+Tests use temporary databases to avoid modifying the application database.
+
+### Running the Tests
+
+Run the database tests:
+
+```bash
+python -m unittest discover -s tests -p "test_database.py" -v
+```
+
+Run the user management tests:
+
+```bash
+python -m unittest discover -s tests -p "test_users.py" -v
+```
+
+Run all available tests:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+### Test Results
+
+As of December 10, 2026, all 25 database and user management tests passed successfully.
+
+Full application integration testing is still pending.
+
+## 13. Demo Data Generation
+
+The `seed_data.py` script creates synthetic demo user accounts.
+
+Run the script from the project root:
+
+```bash
+python seed_data.py
+```
+
+### Demo User Distribution
+
+| Role | Number of Users |
+|---|---:|
+| admin | 1 |
+| agent | 2 |
+| requester | 3 |
+| Total | 6 |
+
+### Seeding Behavior
+
+- Initializes the database if necessary.
+- Creates users through the existing user management module.
+- Stores hashed passwords.
+- Skips existing demo usernames.
+- Does not delete existing records.
+- Can be executed repeatedly without creating duplicate users.
+
+The demo credentials are intended exclusively for local development, testing, and project demonstrations.
+
+The generated SQLite database file is excluded from Git.
+
+Demo tickets, comments, and activity records will be added after the related modules are integrated.
+
+## 14. Module Integration Guidelines
+
+All modules must follow the shared database schema.
+
+- Use the existing get_connection() function.
+- Use the documented table and column names.
+- Use lowercase role, category, priority, and status values.
+- Store timestamps consistently in UTC.
+- Use parameterized SQL queries.
+- Respect foreign key constraints.
+- Close database connections after use.
+- Use transactions for related database operations.
+- Enforce the documented business rules.
+- Do not expose password hashes.
+- Coordinate database schema changes with the team.
+
+SQLite Row objects should be converted to dictionaries when required by modules that expect dictionary inputs.
+
+## 15. Implementation Responsibility
+
+Database design, SQLite implementation, user management,
+automated database and user tests, and demo user generation
+were implemented by Yağmur Doğan.
+
+Related files:
+
+- database.py
+- src/users.py
+- tests/test_database.py
+- tests/test_users.py
+- seed_data.py
+- docs/database_design.md
+
+The implementation is maintained through Git commits and
+pull requests in the shared project repository.
