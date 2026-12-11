@@ -11,8 +11,13 @@
 | Name | Student no. | GitHub username |
 |---|---|---|
 | Selenur Yurdakul | 230201066 | @yrdklselen |
+<<<<<<< HEAD
 | Yağmur Doğan | 230201054 | @nisabaharciger |
 | Nisa Bahar Ciğer | 230201076 | @Yağmur-Doğan |
+=======
+| Yağmur Doğan | 230201054 | @Yağmur-Doğan |
+| Nisa Bahar Ciğer | 230201076 | @nisabaharciger |
+>>>>>>> origin/main
 | Hasan Furkan Hendan | 230201031 | @Furkanhendan |
 
 ## What the project does
