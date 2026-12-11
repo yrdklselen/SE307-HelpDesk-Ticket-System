@@ -50,3 +50,28 @@ class TestStatisticsAndAutomation(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TestTicketPriorityIntegration(unittest.TestCase):
+    def test_create_ticket_auto_priority_when_omitted(self):
+        from unittest.mock import MagicMock, patch
+        import src.tickets as tickets_module
+
+        fake_cursor = MagicMock()
+        fake_cursor.lastrowid = 99
+        fake_conn = MagicMock()
+        fake_conn.execute.return_value = fake_cursor
+
+        with patch.object(tickets_module, "get_connection", return_value=fake_conn), \
+             patch.object(tickets_module, "_get_user", return_value={"id": 1, "is_active": 1}), \
+             patch.object(tickets_module, "_insert_log"):
+            ticket_id = tickets_module.create_ticket(
+                created_by=1,
+                title="Production server down",
+                description="Main service outage",
+                category="network",
+                priority=None,
+            )
+
+        self.assertEqual(ticket_id, 99)
+        inserted_params = fake_conn.execute.call_args[0][1]
+        self.assertEqual(inserted_params[3], "critical")
