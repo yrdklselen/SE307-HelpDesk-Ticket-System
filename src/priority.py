@@ -24,16 +24,29 @@ def _parse_timestamp(value: Any) -> datetime | None:
     return dt.astimezone(timezone.utc)
 
 
-def calculate_priority(ticket: dict[str, Any], now: datetime | None = None) -> str:
-    title = str(ticket.get("title") or "").lower()
-    description = str(ticket.get("description") or "").lower()
-    category = str(ticket.get("category") or "").lower()
-    text = f"{title} {description} {category}"
+def _lowercase_variants(text: str) -> tuple[str, ...]:
+    """Lowercase text for keyword matching, for English and Turkish.
 
-    if any(word in text for word in CRITICAL_KEYWORDS):
+    str.lower() turns "İ" into "i" + a combining dot and "I" into "i", so
+    "ACİL" or "KAYBI" would never match "acil" or "kaybı". Capital "I" is
+    "i" in English but "ı" in Turkish, so both readings are returned.
+    """
+    text = text.replace("İ", "i")
+    return text.lower(), text.replace("I", "ı").lower()
+
+
+def calculate_priority(ticket: dict[str, Any], now: datetime | None = None) -> str:
+    category = str(ticket.get("category") or "").lower()
+    raw_text = " ".join(str(ticket.get(key) or "") for key in ("title", "description", "category"))
+    texts = _lowercase_variants(raw_text)
+
+    def contains_any(keywords: tuple[str, ...]) -> bool:
+        return any(word in text for text in texts for word in keywords)
+
+    if contains_any(CRITICAL_KEYWORDS):
         return "Critical"
 
-    if any(word in text for word in HIGH_KEYWORDS) or category in ("billing", "access", "permissions"):
+    if contains_any(HIGH_KEYWORDS) or category in ("billing", "access", "permissions"):
         return "High"
 
     created_dt = _parse_timestamp(ticket.get("created_at"))
