@@ -222,13 +222,13 @@ stateDiagram-v2
 ```
 
 1. A user creates a ticket with a title, description and category. Its status is **Open**.
-2. The priority is calculated automatically (`src/priority.py`):
-   - **Critical:** the text contains keywords such as "down", "outage", "data loss", "security" or "breach".
-   - **High:** keywords such as "urgent", "error", "failed" or "blocked".
+2. The priority is calculated automatically from the title, description and category (`src/priority.py`):
+   - **Critical:** the keywords "down", "outage", "data loss", "security", "breach", "çöktü", "güvenlik" or "veri kaybı".
+   - **High:** the keywords "urgent", "error", "failed", "blocked", "acil", "hata" or "çalışmıyor".
    - **Low:** otherwise.
 
-   Turkish equivalents of the keywords are also recognized.
-3. Staff assign the ticket to an active agent and can change the priority manually.
+   Keywords are matched as whole words and regardless of capitalization, including Turkish capitals (for example "ACİL" or "VERİ KAYBI"). Punctuation around a keyword is fine ("Server is down."), but a keyword inside a longer word is ignored: "download" does not count as "down", and "Hatay" does not count as "hata". If both levels match, Critical wins. Inflected Turkish forms such as "hatası" are not recognized, because only the exact keywords are listed.
+3. Staff assign the ticket to an active agent and can change the priority manually. The agent menu has no preselected agent for an unassigned ticket, so an agent must be chosen explicitly.
 4. Comments are exchanged on the ticket page. The first staff reply records the first response time.
 5. The status moves through the allowed transitions shown above. The status menu has no preselected value, so a status must be chosen explicitly.
 6. Closed tickets do not accept comments until they are reopened.
@@ -353,24 +353,48 @@ python -m unittest discover -s tests -p "test_ticket_routes.py" -v
 | test_ticket_routes.py | Ticket list, filters, creation, detail, comments, assignment, status and priority | 46 | 46 | 0 |
 | test_dashboard.py | Dashboard calculations and role-based data | 21 | 21 | 0 |
 | test_admin_and_export.py | CSV export and administrator user management | 31 | 31 | 0 |
-| **Total** | | **172** | **172** | **0** |
+| test_qa_backend_rules.py | Edge cases for users, tickets, comments and activity logs | 43 | 43 | 0 |
+| test_qa_priority_statistics_export.py | Priority keywords and time thresholds, statistics against hand-calculated values, CSV content | 30 | 30 | 0 |
+| test_qa_workflows.py | End-to-end workflows and dashboard figures compared with SQL | 9 | 9 | 0 |
+| test_qa_targeted_fixes.py | Password, keyword matching, Turkish search, agent selection and missing-username fixes | 19 | 19 | 0 |
+| **Total** | | **273** | **273** | **0** |
 
 ### Latest Verified Test Output
 
 ```text
-Ran 172 tests in 80.712s
+Ran 273 tests in 120.661s
 
 OK
 ```
 
 The 14 backend integration scenarios cover ticket creation, assignment validation, comments, first response tracking, closing, permission checks, activity history and transaction rollback between `database.py`, `src/users.py`, `src/tickets.py`, `src/comments.py` and `src/activity_log.py`.
 
+### Additional quality-assurance coverage
+
+The `test_qa_*.py` files add edge-case and end-to-end checks:
+
+- **Users:** blank and whitespace-only usernames and passwords, the 8-character boundary, Unicode usernames, duplicate registration without side effects, and missing usernames.
+- **Tickets:** every allowed and forbidden status transition, close → reopen → close timestamps, reassignment, and no duplicate activity records for repeated changes.
+- **Rollback:** status, priority, assignment and comment changes are fully undone when the activity log cannot be written.
+- **Comments:** first response time is set only by the first staff reply and survives reopening.
+- **Priority:** every keyword, Turkish capital letters, whole-word matching, precedence, the exact 24-hour and 48-hour thresholds, and time zones.
+- **Statistics:** averages and rounding checked against hand-calculated values, plus invalid and negative durations, mixed time zones and SQLite rows.
+- **CSV:** commas, quotes, line breaks, Turkish characters, empty values and column order.
+- **Search:** Turkish capitalization, combined with filters, role visibility and CSV export.
+- **End-to-end workflows:**
+  - Requester registration through to ticket resolution.
+  - Agent deactivation, which ends the agent's session while keeping their history.
+  - Close, reopen, reply and close again.
+  - Filtered lists matching the CSV export.
+  - An empty database.
+- **Dashboard:** figures compared with direct SQL queries after every kind of ticket change.
+
 ## Example output
 
 After signing in, users see:
 
 - **Dashboard:** summary cards, status and priority charts, response times and recent activity.
-- **Tickets:** a searchable, filterable list.
+- **Tickets:** a searchable, filterable list. The search looks in titles and descriptions and ignores capitalization in English and Turkish: "şifre" finds "Şifre" and "yazıcı" finds "YAZICI". The letters I, İ, i and ı are treated as the same letter. Characters such as `%` and `_` are searched literally.
 - **Ticket page:** the description, conversation, activity timeline and the actions the user's role allows.
 - **Create ticket:** a form with category guidance.
 - **Users (admin only):** search, role and status filters, account creation and deactivation.
@@ -444,7 +468,11 @@ SE307-HelpDesk-Ticket-System/
 │   ├── test_flask.py
 │   ├── test_ticket_routes.py
 │   ├── test_dashboard.py
-│   └── test_admin_and_export.py
+│   ├── test_admin_and_export.py
+│   ├── test_qa_backend_rules.py
+│   ├── test_qa_priority_statistics_export.py
+│   ├── test_qa_workflows.py
+│   └── test_qa_targeted_fixes.py
 │
 ├── docs/
 │   ├── architecture.md
@@ -461,7 +489,7 @@ The table below describes each member's responsibilities and main files, based o
 
 | Member | Main responsibilities | Main files / parts |
 |---|---|---|
-| Selenur Yurdakul | Flask integration, dashboard, frontend coordination | `app.py`, `src/dashboard.py`, `templates/`, `static/`, `tests/test_flask.py`, `tests/test_ticket_routes.py`, `tests/test_dashboard.py`, `tests/test_admin_and_export.py`, `tests/test_backend_regression.py` |
+| Selenur Yurdakul | Flask integration, dashboard, frontend coordination | `app.py`, `src/dashboard.py`, `templates/`, `static/`, `tests/test_flask.py`, `tests/test_ticket_routes.py`, `tests/test_dashboard.py`, `tests/test_admin_and_export.py`, `tests/test_backend_regression.py`, `tests/test_qa_*.py` |
 | Yağmur Doğan | Database design, SQLite implementation, user management, automated testing, backend integration testing, demo data integration and verification, database documentation | `database.py`, `src/users.py`, `tests/test_database.py`, `tests/test_users.py`, `tests/test_integration.py`, `seed_data.py`, `docs/database_design.md` |
 | Nisa Bahar Ciğer | Ticket management, comments, activity logging | `src/tickets.py`, `src/comments.py`, `src/activity_log.py` |
 | Hasan Furkan Hendan | Response-time statistics, automatic priority rules, CSV export, initial demo ticket generation | `src/statistics.py`, `src/priority.py`, `src/export.py`, `tests/test_statistics_automation.py` |
@@ -484,7 +512,14 @@ Selenur built the web application on top of the team's backend modules. The busi
 - **Backend compatibility repairs:**
   - Restored the activity logging functions that the other modules depend on.
   - Made `src/statistics.py` and `src/export.py` accept SQLite row objects and mixed-case status values.
-- **Automated tests:** application and regression tests (`test_flask.py`, `test_ticket_routes.py`, `test_dashboard.py`, `test_admin_and_export.py`, `test_backend_regression.py`).
+- **Fixes found during quality-assurance testing:**
+  - `src/priority.py`: Turkish capital letters and whole-word keyword matching.
+  - `src/users.py`: rejecting whitespace-only passwords and handling missing usernames.
+
+  The keyword lists, validation rules and other business rules are unchanged.
+- **Automated tests:**
+  - Application and regression tests: `test_flask.py`, `test_ticket_routes.py`, `test_dashboard.py`, `test_admin_and_export.py`, `test_backend_regression.py`.
+  - Quality-assurance tests: `test_qa_backend_rules.py`, `test_qa_priority_statistics_export.py`, `test_qa_workflows.py`, `test_qa_targeted_fixes.py`.
 
 Every member commits their own work using their own GitHub account. Some commits appear under different Git author names (for example a full name and a GitHub username), depending on each member's local Git configuration.
 
@@ -565,7 +600,7 @@ AI-generated code and text were reviewed, tested and adjusted by the team member
 - [x] Frontend and responsive interface
 - [x] Administrator user management
 - [x] Dashboard and ticket overview (pending instructor approval)
-- [x] Full application integration testing (172 automated tests passing)
+- [x] Full application integration testing (273 automated tests passing)
 - [x] Clean environment installation verified on Windows (Python 3.13.14)
 
 ### Remaining
