@@ -1,0 +1,15 @@
+{% from "_icons.html" import icon %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div class="flashes" role="status" aria-live="polite">
+      {% for category, message in messages %}
+        {% set kind = category if category in ("success", "warning", "danger") else "info" %}
+        <div class="flash flash-{{ kind }}">
+          {{ icon("check" if kind == "success" else ("info" if kind == "info" else "alert")) }}
+          <span>{{ message }}</span>
+          <button type="button" class="flash-close" aria-label="Dismiss message" data-dismiss-flash>{{ icon("close", 16) }}</button>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endwith %}

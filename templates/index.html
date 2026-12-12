@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Support made simple{% endblock %}
+{% block body_class %}landing-body{% endblock %}
+{% block body %}
+{% from "_icons.html" import icon %}
+<header class="landing-nav">
+  <a class="brand" href="{{ url_for('index') }}">
+    <span class="brand-mark">{{ icon("logo", 18) }}</span>
+    <span class="brand-name">HelpDesk</span>
+  </a>
+  <nav class="landing-actions">
+    <a class="btn btn-ghost" href="{{ url_for('login') }}">Sign in</a>
+    <a class="btn btn-primary" href="{{ url_for('register') }}">Create account</a>
+  </nav>
+</header>
+
+<main class="landing" id="main-content">
+  {% include "_flashes.html" %}
+  <section class="landing-hero">
+    <p class="eyebrow">Internal IT support</p>
+    <h1>Report an issue, follow its progress, get it resolved.</h1>
+    <p class="lead">HelpDesk brings requesters, support agents and administrators together in one place,
+      with clear ownership and a complete history for every ticket.</p>
+    <div class="landing-cta">
+      <a class="btn btn-primary" href="{{ url_for('register') }}">Get started {{ icon("arrow-right", 16) }}</a>
+      <a class="btn btn-secondary" href="{{ url_for('login') }}">I already have an account</a>
+    </div>
+  </section>
+
+  <section class="feature-grid" aria-label="Features">
+    <article class="card feature">
+      <span class="feature-icon">{{ icon("tickets") }}</span>
+      <h3>Structured tickets</h3>
+      <p>Each request has a category, a priority suggested from its content, and a clear status.</p>
+    </article>
+    <article class="card feature">
+      <span class="feature-icon">{{ icon("chat") }}</span>
+      <h3>Conversation and history</h3>
+      <p>Comments and every assignment or status change are recorded on the ticket timeline.</p>
+    </article>
+    <article class="card feature">
+      <span class="feature-icon">{{ icon("clock") }}</span>
+      <h3>Response tracking</h3>
+      <p>First response and resolution times are measured so the team can see how it is doing.</p>
+    </article>
+  </section>
+</main>
+{% endblock %}

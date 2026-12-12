@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+{# Signed-in users see the error inside the app layout; everyone else sees a simple page. #}
+{% block body_class %}{% if g.get("user") %}app-body{% else %}landing-body{% endif %}{% endblock %}
+{% block body %}
+  {% if g.get("user") %}
+    {{ super() }}
+  {% else %}
+    <main class="error-page" id="main-content">
+      <div class="card error-card">
+        <p class="error-code">{{ code }}</p>
+        <h1>{{ title }}</h1>
+        <p class="muted">{{ message }}</p>
+        {% if code != 503 %}<a class="btn btn-primary" href="{{ url_for('index') }}">Back to home</a>{% endif %}
+      </div>
+    </main>
+  {% endif %}
+{% endblock %}
+{% block content %}
+  <div class="card error-card">
+    <p class="error-code">{{ code }}</p>
+    <h1>{{ title }}</h1>
+    <p class="muted">{{ message }}</p>
+    <a class="btn btn-primary" href="{{ url_for('dashboard') }}">Back to dashboard</a>
+  </div>
+{% endblock %}

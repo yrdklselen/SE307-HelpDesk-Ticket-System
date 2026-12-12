@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Welcome, {{ g.user.username }}</h1>
+    <p class="muted">You are signed in as
+      <span class="badge badge-role-{{ g.user.role }}">{{ role_labels.get(g.user.role, g.user.role) }}</span>
+    </p>
+  </div>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-header">
+      <h2>{{ icon("user") }} Your account</h2>
+    </div>
+    <dl class="detail-list">
+      <div><dt>Username</dt><dd>{{ g.user.username }}</dd></div>
+      <div><dt>Role</dt><dd>{{ role_labels.get(g.user.role, g.user.role) }}</dd></div>
+      <div><dt>Status</dt><dd><span class="status-dot status-dot-active"></span>Active</dd></div>
+      <div><dt>Member since</dt><dd>{{ g.user.created_at[:10] }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="card">
+    <div class="card-header">
+      <h2>{{ icon("shield") }} What you can do</h2>
+    </div>
+    <ul class="permission-list">
+      {% if g.user.role == "requester" %}
+        <li>{{ icon("check", 16) }} Submit support tickets and add comments to your own tickets</li>
+        <li>{{ icon("check", 16) }} Follow the status and history of the tickets you created</li>
+      {% else %}
+        <li>{{ icon("check", 16) }} View all tickets and their activity history</li>
+        <li>{{ icon("check", 16) }} Assign tickets, update status and change priority</li>
+        <li>{{ icon("check", 16) }} Respond to requesters through comments</li>
+        {% if g.user.role == "admin" %}
+          <li>{{ icon("check", 16) }} Manage user accounts</li>
+        {% endif %}
+      {% endif %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

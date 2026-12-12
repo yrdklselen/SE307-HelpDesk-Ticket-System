@@ -1,0 +1,97 @@
+{% from "_icons.html" import icon %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}HelpDesk{% endblock %} · HelpDesk</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="{% block body_class %}app-body{% endblock %}">
+{% block body %}
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+      <div class="sidebar-header">
+        <a class="brand" href="{{ url_for('dashboard') }}">
+          <span class="brand-mark">{{ icon("logo", 18) }}</span>
+          <span class="brand-name">HelpDesk</span>
+        </a>
+        <button type="button" class="icon-button sidebar-close" aria-label="Close menu" data-menu-close>{{ icon("close") }}</button>
+      </div>
+
+      <nav class="nav">
+        <p class="nav-label">Workspace</p>
+        {% for item in nav_items %}
+          {% set is_active = active_page == item.endpoint %}
+          <a class="nav-link{% if is_active %} is-active{% endif %}" href="{{ url_for(item.endpoint) }}"
+             {% if is_active %}aria-current="page"{% endif %}>
+            {{ icon(item.icon) }}<span>{{ item.label }}</span>
+          </a>
+        {% endfor %}
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="avatar" aria-hidden="true">{{ g.user.username[:1] | upper }}</div>
+        <div class="sidebar-user">
+          <span class="sidebar-username">{{ g.user.username }}</span>
+          <span class="sidebar-role">{{ role_labels.get(g.user.role, g.user.role) }}</span>
+        </div>
+      </div>
+    </aside>
+    <div class="sidebar-backdrop" data-menu-close></div>
+
+    <div class="main-column">
+      <header class="topbar">
+        <button type="button" class="icon-button menu-toggle" aria-label="Open menu"
+                aria-controls="sidebar" aria-expanded="false" data-menu-open>{{ icon("menu") }}</button>
+        <div class="topbar-title">{% block page_title %}{% endblock %}</div>
+        <div class="topbar-actions">
+          <span class="topbar-user">{{ g.user.username }}</span>
+          <span class="badge badge-role-{{ g.user.role }}">{{ role_labels.get(g.user.role, g.user.role) }}</span>
+          <form method="post" action="{{ url_for('logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-ghost btn-sm" aria-label="Sign out">{{ icon("logout", 16) }}<span>Sign out</span></button>
+          </form>
+        </div>
+      </header>
+
+      <main class="content" id="main-content" tabindex="-1">
+        {% include "_flashes.html" %}
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+{% endblock %}
+
+<script>
+  // Small helpers: mobile menu, password visibility toggle, dismissable messages.
+  document.addEventListener("click", function (event) {
+    var openBtn = event.target.closest("[data-menu-open]");
+    var closeBtn = event.target.closest("[data-menu-close]");
+    if (openBtn || closeBtn) {
+      var isOpen = Boolean(openBtn);
+      document.body.classList.toggle("menu-open", isOpen);
+      var toggle = document.querySelector("[data-menu-open]");
+      if (toggle) toggle.setAttribute("aria-expanded", String(isOpen));
+    }
+
+    var pwBtn = event.target.closest("[data-toggle-password]");
+    if (pwBtn) {
+      var input = document.getElementById(pwBtn.getAttribute("data-toggle-password"));
+      var show = input.type === "password";
+      input.type = show ? "text" : "password";
+      pwBtn.setAttribute("aria-pressed", String(show));
+      pwBtn.setAttribute("aria-label", show ? "Hide password" : "Show password");
+      pwBtn.classList.toggle("is-visible", show);
+    }
+
+    var dismiss = event.target.closest("[data-dismiss-flash]");
+    if (dismiss) dismiss.parentElement.remove();
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") document.body.classList.remove("menu-open");
+  });
+</script>
+</body>
+</html>
