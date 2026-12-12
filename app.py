@@ -20,6 +20,7 @@ from flask import (
 import database
 from src.activity_log import get_logs_for_user
 from src.comments import add_comment, get_comments_for_user
+from src.dashboard import get_dashboard_data
 from src.tickets import (
     ALLOWED_TRANSITIONS, VALID_CATEGORIES, VALID_PRIORITIES, VALID_STATUSES,
     assign_ticket, create_ticket, get_all_tickets, get_ticket_for_user,
@@ -314,7 +315,7 @@ def login():
         # Start a fresh session so nothing from before the login is kept.
         session.clear()
         session["user_id"] = user["id"]
-        flash(f"Welcome back, {user['username']}.", "success")
+        flash("You are signed in.", "success")  # the dashboard header already greets the user
         return redirect(url_for("dashboard"))
 
     return render_template("login.html", username=username)
@@ -358,7 +359,9 @@ def logout():
 @app.route("/dashboard")
 @login_required
 def dashboard():
-    return render_template("dashboard.html", active_page="dashboard")
+    # All filtering and calculations happen in src/dashboard.py (read-only).
+    data = get_dashboard_data(g.user["id"], g.user["role"])
+    return render_template("dashboard.html", active_page="dashboard", data=data)
 
 
 # ---------------------------------------------------------------- tickets
