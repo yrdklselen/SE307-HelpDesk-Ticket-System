@@ -460,7 +460,8 @@ def export_tickets():
     # The BOM (﻿) lets Excel recognise the text as UTF-8.
     csv_text = "﻿" + tickets_to_csv_string(export_rows, fields=EXPORT_FIELDS)
     filename = f"helpdesk_tickets_{datetime.now(timezone.utc).strftime('%Y-%m-%d')}.csv"
-    return Response(csv_text, mimetype="text/csv; charset=utf-8", headers={
+    # Flask adds "; charset=utf-8" to text mimetypes itself, so it is not repeated here.
+    return Response(csv_text, mimetype="text/csv", headers={
         "Content-Disposition": f'attachment; filename="{filename}"',
         "Cache-Control": "no-store",
     })
@@ -583,7 +584,9 @@ def ticket_status(ticket_id):
     ticket = load_ticket_or_abort(ticket_id)
     new_status = request.form.get("status", "")
 
-    if new_status not in ALLOWED_TRANSITIONS.get(ticket["status"], set()):
+    if not new_status:
+        flash("Please choose a status.", "danger")
+    elif new_status not in ALLOWED_TRANSITIONS.get(ticket["status"], set()):
         flash("This status change is not allowed.", "danger")
     else:
         try:

@@ -332,6 +332,29 @@ class TestStatusAndPriority(TicketRoutesTestCase):
         self.assertIn('<option value="open">Reopen</option>', page)
         self.assertNotIn('<option value="in_progress">', page)
 
+    def test_status_select_has_placeholder_and_no_preselected_status(self):
+        update_ticket_status(self.alice_ticket, self.admin, "in_progress")
+        self.login("agent_one")
+        page = self.client.get(f"/tickets/{self.alice_ticket}").get_data(as_text=True)
+        self.assertIn('<select id="new-status" name="status" class="select" required>', page)
+        self.assertIn('<option value="" disabled selected>Choose a status</option>', page)
+        self.assertIn('<option value="open">Open</option>', page)
+        self.assertIn('<option value="closed">Closed</option>', page)
+
+    def test_empty_status_is_rejected_without_change(self):
+        update_ticket_status(self.alice_ticket, self.admin, "in_progress")
+        self.login("agent_one")
+        response = self.post(f"/tickets/{self.alice_ticket}/status", status="")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(get_ticket_by_id(self.alice_ticket)["status"], "in_progress")
+        page = self.client.get(f"/tickets/{self.alice_ticket}").get_data(as_text=True)
+        self.assertIn("Please choose a status.", page)
+
+    def test_add_comment_button_has_accessible_name(self):
+        self.login("alice")
+        page = self.client.get(f"/tickets/{self.alice_ticket}").get_data(as_text=True)
+        self.assertIn('class="btn btn-primary btn-sm" aria-label="Add comment"', page)
+
     def test_requester_status_rules_follow_backend(self):
         self.login("alice")
         self.post(f"/tickets/{self.alice_ticket}/status", status="closed")  # own ticket: allowed by backend

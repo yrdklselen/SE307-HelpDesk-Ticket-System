@@ -90,6 +90,14 @@ class TestCsvExport(AdminTestCase):
         disposition = response.headers["Content-Disposition"]
         self.assertRegex(disposition, r'^attachment; filename="helpdesk_tickets_\d{4}-\d{2}-\d{2}\.csv"$')
 
+    def test_content_type_has_single_charset(self):
+        # Regression: the header used to read "text/csv; charset=utf-8; charset=utf-8".
+        self.login("boss")
+        response = self.client.get("/tickets/export")
+        self.assertEqual(response.headers["Content-Type"], "text/csv; charset=utf-8")
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.assertTrue(response.get_data().startswith("﻿".encode("utf-8")))
+
     def test_columns_utf8_and_usernames(self):
         self.login("boss")
         rows = self.read_csv(self.client.get("/tickets/export"))

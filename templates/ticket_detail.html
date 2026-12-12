@@ -58,7 +58,7 @@
           <label for="content" class="visually-hidden">Add a comment</label>
           <textarea id="content" name="content" rows="3" required placeholder="Write a reply..."></textarea>
           <div class="form-actions">
-            <button type="submit" class="btn btn-primary btn-sm">{{ icon("send", 16) }}<span>Add comment</span></button>
+            <button type="submit" class="btn btn-primary btn-sm" aria-label="Add comment">{{ icon("send", 16) }}<span>Add comment</span></button>
           </div>
         </form>
       {% endif %}
@@ -112,7 +112,8 @@
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <label for="new-status">Change status</label>
               <div class="inline-control">
-                <select id="new-status" name="status" class="select">
+                <select id="new-status" name="status" class="select" required>
+                  <option value="" disabled selected>Choose a status</option>
                   {% for value in next_statuses %}
                     <option value="{{ value }}">{{ "Reopen" if ticket.status == "closed" else status_labels[value] }}</option>
                   {% endfor %}
