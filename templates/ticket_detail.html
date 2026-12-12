@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon, priority_badge, status_badge with context %}
+{% block title %}Ticket #{{ ticket.id }}{% endblock %}
+{% block page_title %}Ticket #{{ ticket.id }}{% endblock %}
+{% block content %}
+{% set creator = users.get(ticket.created_by) %}
+{% set assignee = users.get(ticket.assigned_to) if ticket.assigned_to else None %}
+
+<a class="back-link" href="{{ url_for('tickets') }}">{{ icon("arrow-left", 16) }} Back to Tickets</a>
+
+<div class="ticket-header">
+  <p class="ticket-id">Ticket #{{ ticket.id }}</p>
+  <h1>{{ ticket.title }}</h1>
+  <div class="ticket-badges">
+    {{ status_badge(ticket.status) }}
+    {{ priority_badge(ticket.priority) }}
+    <span class="badge badge-neutral">{{ category_labels.get(ticket.category, ticket.category) }}</span>
+  </div>
+</div>
+
+<div class="detail-layout">
+  <div class="detail-main">
+    <section class="card">
+      <h2 class="section-title">Description</h2>
+      <div class="ticket-description">{{ ticket.description }}</div>
+    </section>
+
+    <section class="card" id="conversation">
+      <h2 class="section-title">{{ icon("chat") }} Conversation <span class="count">{{ comments|length }}</span></h2>
+
+      {% if comments %}
+        <ol class="messages">
+          {% for comment in comments %}
+            {% set author = users.get(comment.user_id) %}
+            {% set is_staff_reply = author and author.role in staff_roles %}
+            <li class="message{% if is_staff_reply %} message-staff{% endif %}">
+              <div class="avatar avatar-sm" aria-hidden="true">{{ (author.username if author else "?")[:1]|upper }}</div>
+              <div class="message-body">
+                <div class="message-meta">
+                  <span class="message-author">{{ author.username if author else "Unknown user" }}</span>
+                  {% if is_staff_reply %}<span class="badge badge-role-{{ author.role }}">{{ role_labels[author.role] }}</span>{% endif %}
+                  <time datetime="{{ comment.created_at }}">{{ comment.created_at|datetime }}</time>
+                </div>
+                <div class="message-content">{{ comment.content }}</div>
+              </div>
+            </li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        <p class="muted empty-inline">No comments yet.</p>
+      {% endif %}
+
+      {% if ticket.status == "closed" %}
+        <div class="info-note">{{ icon("info", 16) }}<span>This ticket is closed and does not accept new comments.</span></div>
+      {% else %}
+        <form method="post" action="{{ url_for('ticket_comment', ticket_id=ticket.id) }}" class="comment-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label for="content" class="visually-hidden">Add a comment</label>
+          <textarea id="content" name="content" rows="3" required placeholder="Write a reply..."></textarea>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary btn-sm">{{ icon("send", 16) }}<span>Add comment</span></button>
+          </div>
+        </form>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <h2 class="section-title">{{ icon("history") }} Activity</h2>
+      {% if logs %}
+        <ol class="timeline">
+          {% for log in logs %}
+            <li class="timeline-item timeline-{{ log.action }}">
+              <span class="timeline-dot" aria-hidden="true"></span>
+              <div>
+                <p><strong>{{ log.actor }}</strong> {{ log.text }}</p>
+                <time datetime="{{ log.created_at }}">{{ log.created_at|datetime }}</time>
+              </div>
+            </li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        <p class="muted empty-inline">No activity recorded.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <aside class="detail-side">
+    <section class="card">
+      <h2 class="section-title">Details</h2>
+      <dl class="detail-list">
+        <div><dt>Status</dt><dd>{{ status_badge(ticket.status) }}</dd></div>
+        <div><dt>Priority</dt><dd>{{ priority_badge(ticket.priority) }}</dd></div>
+        <div><dt>Category</dt><dd>{{ category_labels.get(ticket.category, ticket.category) }}</dd></div>
+        <div><dt>Created by</dt><dd>{{ creator.username if creator else "Unknown user" }}</dd></div>
+        <div><dt>Assigned agent</dt><dd>{% if assignee %}{{ assignee.username }}{% else %}<span class="muted">Unassigned</span>{% endif %}</dd></div>
+        <div><dt>Created</dt><dd>{{ ticket.created_at|datetime }}</dd></div>
+        <div><dt>Last updated</dt><dd>{{ ticket.updated_at|datetime }}</dd></div>
+        <div><dt>First response</dt><dd>{% if first_response_time %}{{ first_response_time }}{% else %}<span class="muted">No response yet</span>{% endif %}</dd></div>
+        {% if ticket.closed_at %}
+          <div><dt>Closed</dt><dd>{{ ticket.closed_at|datetime }}</dd></div>
+          {% if resolution_time %}<div><dt>Resolution time</dt><dd>{{ resolution_time }}</dd></div>{% endif %}
+        {% endif %}
+      </dl>
+    </section>
+
+    {% if can_change_status or g.user.role in staff_roles %}
+      <section class="card">
+        <h2 class="section-title">{{ icon("settings") }} Actions</h2>
+        <div class="action-forms">
+          {% if can_change_status and next_statuses %}
+            <form method="post" action="{{ url_for('ticket_status', ticket_id=ticket.id) }}" class="action-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <label for="new-status">Change status</label>
+              <div class="inline-control">
+                <select id="new-status" name="status" class="select">
+                  {% for value in next_statuses %}
+                    <option value="{{ value }}">{{ "Reopen" if ticket.status == "closed" else status_labels[value] }}</option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-secondary btn-sm">Update</button>
+              </div>
+            </form>
+          {% endif %}
+
+          {% if g.user.role in staff_roles %}
+            <form method="post" action="{{ url_for('ticket_assign', ticket_id=ticket.id) }}" class="action-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <label for="agent">Assign to</label>
+              {% if agents %}
+                <div class="inline-control">
+                  <select id="agent" name="agent_id" class="select">
+                    {% for agent in agents %}
+                      <option value="{{ agent.id }}" {% if agent.id == ticket.assigned_to %}selected{% endif %}>{{ agent.username }}</option>
+                    {% endfor %}
+                  </select>
+                  <button type="submit" class="btn btn-secondary btn-sm">Assign</button>
+                </div>
+              {% else %}
+                <p class="field-hint">There are no active agents to assign.</p>
+              {% endif %}
+            </form>
+
+            <form method="post" action="{{ url_for('ticket_priority', ticket_id=ticket.id) }}" class="action-form">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <label for="new-priority">Priority</label>
+              <div class="inline-control">
+                <select id="new-priority" name="priority" class="select">
+                  {% for value in priorities %}
+                    <option value="{{ value }}" {% if value == ticket.priority %}selected{% endif %}>{{ priority_labels[value] }}</option>
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-secondary btn-sm">Save</button>
+              </div>
+            </form>
+          {% endif %}
+        </div>
+      </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

@@ -10,6 +10,10 @@
       <span class="badge badge-role-{{ g.user.role }}">{{ role_labels.get(g.user.role, g.user.role) }}</span>
     </p>
   </div>
+  <div class="header-actions">
+    <a class="btn btn-secondary" href="{{ url_for('tickets') }}">{{ icon("tickets", 16) }}<span>View tickets</span></a>
+    <a class="btn btn-primary" href="{{ url_for('create_ticket') }}">{{ icon("plus", 16) }}<span>Create Ticket</span></a>
+  </div>
 </div>
 
 <div class="grid-2">

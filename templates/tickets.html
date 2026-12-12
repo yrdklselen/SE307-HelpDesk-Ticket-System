@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon, priority_badge, status_badge with context %}
+{% block title %}Tickets{% endblock %}
+{% block page_title %}Tickets{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Tickets</h1>
+    <p class="muted">
+      {% if g.user.role in staff_roles %}All support requests across the organization.
+      {% else %}Support requests you have submitted.{% endif %}
+    </p>
+  </div>
+  <a class="btn btn-primary" href="{{ url_for('create_ticket') }}">{{ icon("plus", 16) }}<span>Create Ticket</span></a>
+</div>
+
+<form class="filter-bar card" method="get" action="{{ url_for('tickets') }}" role="search">
+  <div class="search-field">
+    {{ icon("search", 16) }}
+    <label class="visually-hidden" for="q">Search tickets</label>
+    <input id="q" name="q" type="search" value="{{ filters.q }}" placeholder="Search title or description" maxlength="100">
+  </div>
+
+  <label class="visually-hidden" for="status">Status</label>
+  <select id="status" name="status" class="select">
+    <option value="">All statuses</option>
+    {% for value in statuses %}
+      <option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ status_labels[value] }}</option>
+    {% endfor %}
+  </select>
+
+  <label class="visually-hidden" for="priority">Priority</label>
+  <select id="priority" name="priority" class="select">
+    <option value="">All priorities</option>
+    {% for value in priorities %}
+      <option value="{{ value }}" {% if filters.priority == value %}selected{% endif %}>{{ priority_labels[value] }}</option>
+    {% endfor %}
+  </select>
+
+  <label class="visually-hidden" for="category">Category</label>
+  <select id="category" name="category" class="select">
+    <option value="">All categories</option>
+    {% for value in categories %}
+      <option value="{{ value }}" {% if filters.category == value %}selected{% endif %}>{{ category_labels[value] }}</option>
+    {% endfor %}
+  </select>
+
+  {% if g.user.role in staff_roles %}
+    <label class="visually-hidden" for="assigned">Assigned agent</label>
+    <select id="assigned" name="assigned" class="select">
+      <option value="">All agents</option>
+      <option value="unassigned" {% if filters.assigned == "unassigned" %}selected{% endif %}>Unassigned</option>
+      {% for agent in agents %}
+        <option value="{{ agent.id }}" {% if filters.assigned == agent.id|string %}selected{% endif %}>
+          {{ agent.username }}{% if not agent.is_active %} (inactive){% endif %}
+        </option>
+      {% endfor %}
+    </select>
+  {% endif %}
+
+  <div class="filter-actions">
+    <button type="submit" class="btn btn-secondary">Apply</button>
+    {% if has_filters %}<a class="btn btn-ghost" href="{{ url_for('tickets') }}">Clear filters</a>{% endif %}
+  </div>
+</form>
+
+{% if tickets %}
+  <p class="result-count">
+    {{ tickets|length }} {{ "ticket" if tickets|length == 1 else "tickets" }}{% if has_filters %} match your filters{% endif %}
+  </p>
+  <div class="table-card card">
+    <div class="table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">ID</th>
+            <th scope="col">Title</th>
+            <th scope="col" class="hide-md">Category</th>
+            <th scope="col">Priority</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="hide-sm">Assigned Agent</th>
+            <th scope="col" class="hide-md">Created</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ticket in tickets %}
+            <tr>
+              <td class="cell-id">#{{ ticket.id }}</td>
+              <td class="cell-title"><a href="{{ url_for('ticket_detail', ticket_id=ticket.id) }}">{{ ticket.title }}</a></td>
+              <td class="hide-md">{{ category_labels.get(ticket.category, ticket.category) }}</td>
+              <td>{{ priority_badge(ticket.priority) }}</td>
+              <td>{{ status_badge(ticket.status) }}</td>
+              <td class="hide-sm">
+                {% if ticket.assigned_to %}{{ users[ticket.assigned_to].username if ticket.assigned_to in users else "Unknown user" }}
+                {% else %}<span class="muted">Unassigned</span>{% endif %}
+              </td>
+              <td class="hide-md nowrap">{{ ticket.created_at|date }}</td>
+              <td class="cell-action">
+                <a class="btn btn-ghost btn-sm" href="{{ url_for('ticket_detail', ticket_id=ticket.id) }}"
+                   aria-label="View details of ticket #{{ ticket.id }}">View</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% elif has_filters %}
+  <div class="empty-state card">
+    <span class="empty-icon">{{ icon("search", 22) }}</span>
+    <h2>No matching tickets</h2>
+    <p class="muted">Try a different search term or remove some filters.</p>
+    <a class="btn btn-secondary" href="{{ url_for('tickets') }}">Clear filters</a>
+  </div>
+{% else %}
+  <div class="empty-state card">
+    <span class="empty-icon">{{ icon("inbox", 22) }}</span>
+    <h2>No tickets yet</h2>
+    <p class="muted">
+      {% if g.user.role in staff_roles %}When users submit support requests they will appear here.
+      {% else %}When you submit a support request it will appear here.{% endif %}
+    </p>
+    <a class="btn btn-primary" href="{{ url_for('create_ticket') }}">{{ icon("plus", 16) }}<span>Create Ticket</span></a>
+  </div>
+{% endif %}
+{% endblock %}

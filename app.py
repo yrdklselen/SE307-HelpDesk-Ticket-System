@@ -9,6 +9,7 @@ Environment variables (all optional):
 """
 import os
 import secrets
+from datetime import datetime, timezone
 from functools import wraps
 from pathlib import Path
 
@@ -17,6 +18,13 @@ from flask import (
 )
 
 import database
+from src.activity_log import get_logs_for_user
+from src.comments import add_comment, get_comments_for_user
+from src.tickets import (
+    ALLOWED_TRANSITIONS, VALID_CATEGORIES, VALID_PRIORITIES, VALID_STATUSES,
+    assign_ticket, create_ticket, get_all_tickets, get_ticket_for_user,
+    update_ticket_priority, update_ticket_status,
+)
 from src.users import authenticate_user, create_user, get_user_by_id, get_user_by_username
 
 # Optionally point the existing database module at another file (e.g. a demo DB).
@@ -32,6 +40,23 @@ app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 ROLE_LABELS = {"requester": "Requester", "agent": "Agent", "admin": "Admin"}
+STAFF_ROLES = ("agent", "admin")
+
+# Readable labels for the values stored in the database (stored values stay lowercase).
+STATUS_LABELS = {"open": "Open", "in_progress": "In Progress", "closed": "Closed"}
+PRIORITY_LABELS = {"low": "Low", "medium": "Medium", "high": "High", "critical": "Critical"}
+CATEGORY_LABELS = {"hardware": "Hardware", "software": "Software", "network": "Network",
+                   "account": "Account", "other": "Other"}
+CATEGORY_HINTS = {
+    "hardware": "Computers, printers, monitors and other devices",
+    "software": "Applications, installations and program errors",
+    "network": "Internet, VPN, Wi-Fi and connectivity problems",
+    "account": "Sign-in problems, passwords and access rights",
+    "other": "Anything that does not fit the categories above",
+}
+
+# SQLite integers are 64-bit; larger IDs from the URL cannot exist.
+MAX_DB_ID = 2 ** 63 - 1
 
 # Sidebar items. An item is shown only if its route exists and the user's role
 # is allowed, so links for pages that are not built yet never appear.
@@ -92,7 +117,132 @@ def inject_template_helpers():
             role_allowed = item["roles"] is None or g.user["role"] in item["roles"]
             if route_exists and role_allowed:
                 nav_items.append(item)
-    return {"csrf_token": get_csrf_token, "nav_items": nav_items, "role_labels": ROLE_LABELS}
+    return {
+        "csrf_token": get_csrf_token, "nav_items": nav_items, "role_labels": ROLE_LABELS,
+        "status_labels": STATUS_LABELS, "priority_labels": PRIORITY_LABELS,
+        "category_labels": CATEGORY_LABELS, "staff_roles": STAFF_ROLES,
+    }
+
+
+# ---------------------------------------------------------------- read-only helpers
+# src/users.py has no "list users" function, so these two small queries live here.
+# They only read data and never return password hashes.
+
+def get_user_lookup():
+    """{user_id: {"username": ..., "role": ...}} used to show names instead of IDs."""
+    connection = database.get_connection()
+    try:
+        rows = connection.execute("SELECT id, username, role FROM users").fetchall()
+    finally:
+        connection.close()
+    return {row["id"]: {"username": row["username"], "role": row["role"]} for row in rows}
+
+
+def get_agents(active_only=False):
+    query = "SELECT id, username, is_active FROM users WHERE role = ?"
+    if active_only:
+        query += " AND is_active = 1"
+    connection = database.get_connection()
+    try:
+        return connection.execute(query + " ORDER BY username", ("agent",)).fetchall()
+    finally:
+        connection.close()
+
+
+def username_for(user_id, users):
+    if user_id is None:
+        return "System"
+    user = users.get(user_id)
+    return user["username"] if user else "Unknown user"
+
+
+def parse_id(value):
+    """Turn a form/query value into a safe positive integer ID, or None."""
+    value = (value or "").strip()
+    if not value.isdecimal() or len(value) > 18:
+        return None
+    number = int(value)
+    return number if 0 < number <= MAX_DB_ID else None
+
+
+def parse_timestamp(value):
+    if not value:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+@app.template_filter("datetime")
+def format_datetime(value):
+    dt = parse_timestamp(value)
+    return dt.strftime("%b %d, %Y %H:%M UTC") if dt else "—"
+
+
+@app.template_filter("date")
+def format_date(value):
+    dt = parse_timestamp(value)
+    return dt.strftime("%b %d, %Y") if dt else "—"
+
+
+def format_duration(start, end):
+    """Readable time between two timestamps, e.g. '2 h 15 min'."""
+    start, end = parse_timestamp(start), parse_timestamp(end)
+    if start is None or end is None or end < start:
+        return None
+    minutes = int((end - start).total_seconds() // 60)
+    if minutes < 60:
+        return f"{minutes} min"
+    hours, minutes = divmod(minutes, 60)
+    if hours < 24:
+        return f"{hours} h {minutes} min" if minutes else f"{hours} h"
+    days, hours = divmod(hours, 24)
+    return f"{days} d {hours} h" if hours else f"{days} d"
+
+
+def describe_log(log, users):
+    """Turn one activity_logs row into a readable sentence for the timeline."""
+    action, old, new = log["action"], log["old_value"], log["new_value"]
+    if action == "ticket_created":
+        text = "created the ticket"
+    elif action == "ticket_assigned":
+        new_name = username_for(parse_id(new), users)
+        if old:
+            text = f"reassigned the ticket from {username_for(parse_id(old), users)} to {new_name}"
+        else:
+            text = f"assigned the ticket to {new_name}"
+    elif action == "status_changed":
+        text = f"changed the status from {STATUS_LABELS.get(old, old)} to {STATUS_LABELS.get(new, new)}"
+    elif action == "priority_changed":
+        text = f"changed the priority from {PRIORITY_LABELS.get(old, old)} to {PRIORITY_LABELS.get(new, new)}"
+    elif action == "comment_added":
+        text = "added a comment"
+    else:
+        text = "updated the ticket"
+    return {"action": action, "actor": username_for(log["user_id"], users),
+            "text": text, "created_at": log["created_at"]}
+
+
+def load_ticket_or_abort(ticket_id):
+    """Fetch a ticket the current user may see: 404 if missing, 403 if not allowed.
+    Access rules come from the backend function get_ticket_for_user()."""
+    if ticket_id > MAX_DB_ID:
+        abort(404)
+    try:
+        ticket = get_ticket_for_user(ticket_id, g.user["id"])
+    except PermissionError:
+        abort(403)
+    if ticket is None:
+        abort(404)
+    return ticket
+
+
+def is_staff():
+    return g.user is not None and g.user["role"] in STAFF_ROLES
 
 
 # ---------------------------------------------------------------- request hooks
@@ -209,6 +359,217 @@ def logout():
 @login_required
 def dashboard():
     return render_template("dashboard.html", active_page="dashboard")
+
+
+# ---------------------------------------------------------------- tickets
+
+@app.route("/tickets")
+@login_required
+def tickets():
+    # Read filters from the URL (?q=...&status=...) so they survive a page refresh.
+    filters = {
+        "q": request.args.get("q", "").strip()[:100],
+        "status": request.args.get("status", ""),
+        "priority": request.args.get("priority", ""),
+        "category": request.args.get("category", ""),
+        "assigned": request.args.get("assigned", ""),
+    }
+    # Unknown values are ignored instead of causing an error.
+    if filters["status"] not in VALID_STATUSES:
+        filters["status"] = ""
+    if filters["priority"] not in VALID_PRIORITIES:
+        filters["priority"] = ""
+    if filters["category"] not in VALID_CATEGORIES:
+        filters["category"] = ""
+
+    # Requesters ALWAYS get only their own tickets, whatever the URL says.
+    created_by = None if is_staff() else g.user["id"]
+
+    assigned_to = None
+    only_unassigned = False
+    if is_staff() and filters["assigned"] == "unassigned":
+        only_unassigned = True
+    elif is_staff() and parse_id(filters["assigned"]) is not None:
+        assigned_to = parse_id(filters["assigned"])
+    else:
+        filters["assigned"] = ""
+
+    ticket_rows = get_all_tickets(
+        status=filters["status"] or None,
+        priority=filters["priority"] or None,
+        category=filters["category"] or None,
+        search=filters["q"] or None,
+        created_by=created_by,
+        assigned_to=assigned_to,
+    )
+    if only_unassigned:
+        ticket_rows = [row for row in ticket_rows if row["assigned_to"] is None]
+
+    return render_template(
+        "tickets.html", active_page="tickets", tickets=ticket_rows, filters=filters,
+        has_filters=any(filters.values()), users=get_user_lookup(),
+        agents=get_agents() if is_staff() else [],
+        statuses=VALID_STATUSES, priorities=VALID_PRIORITIES, categories=VALID_CATEGORIES,
+    )
+
+
+@app.route("/tickets/new", methods=["GET", "POST"], endpoint="create_ticket")
+@login_required
+def new_ticket():
+    form = {"title": "", "description": "", "category": ""}
+    errors = {}
+
+    if request.method == "POST":
+        form = {
+            "title": request.form.get("title", "").strip(),
+            "description": request.form.get("description", "").strip(),
+            "category": request.form.get("category", ""),
+        }
+        if not form["title"]:
+            errors["title"] = "Please enter a title."
+        if not form["description"]:
+            errors["description"] = "Please describe the problem."
+        if form["category"] not in VALID_CATEGORIES:
+            errors["category"] = "Please choose a category."
+
+        if not errors:
+            try:
+                # created_by comes from the session, never from the form.
+                # priority is left out so the backend calculates it automatically.
+                ticket_id = create_ticket(
+                    created_by=g.user["id"], title=form["title"],
+                    description=form["description"], category=form["category"],
+                )
+            except ValueError:
+                flash("The ticket could not be created. Please check the form and try again.", "danger")
+            else:
+                flash(f"Ticket #{ticket_id} has been created.", "success")
+                # Post/Redirect/Get: refreshing the next page will not resubmit the form.
+                return redirect(url_for("ticket_detail", ticket_id=ticket_id))
+
+        return render_template("create_ticket.html", active_page="create_ticket", form=form,
+                               errors=errors, categories=VALID_CATEGORIES,
+                               category_hints=CATEGORY_HINTS), 400
+
+    return render_template("create_ticket.html", active_page="create_ticket", form=form,
+                           errors=errors, categories=VALID_CATEGORIES, category_hints=CATEGORY_HINTS)
+
+
+@app.route("/tickets/<int:ticket_id>")
+@login_required
+def ticket_detail(ticket_id):
+    ticket = load_ticket_or_abort(ticket_id)
+    users = get_user_lookup()
+    comments = get_comments_for_user(ticket_id, g.user["id"])
+    logs = [describe_log(log, users) for log in get_logs_for_user(ticket_id, g.user["id"])]
+
+    # Valid next statuses come straight from the backend's ALLOWED_TRANSITIONS.
+    next_statuses = [s for s in VALID_STATUSES if s in ALLOWED_TRANSITIONS.get(ticket["status"], set())]
+    # Backend rule: staff, or the requester who created the ticket, may change status.
+    can_change_status = is_staff() or ticket["created_by"] == g.user["id"]
+
+    return render_template(
+        "ticket_detail.html", active_page="tickets", ticket=ticket, users=users,
+        comments=comments, logs=logs, next_statuses=next_statuses,
+        can_change_status=can_change_status,
+        agents=get_agents(active_only=True) if is_staff() else [],
+        priorities=VALID_PRIORITIES,
+        first_response_time=format_duration(ticket["created_at"], ticket["first_response_at"]),
+        resolution_time=format_duration(ticket["created_at"], ticket["closed_at"]),
+    )
+
+
+@app.route("/tickets/<int:ticket_id>/comments", methods=["POST"])
+@login_required
+def ticket_comment(ticket_id):
+    ticket = load_ticket_or_abort(ticket_id)  # requesters: only their own tickets
+    content = request.form.get("content", "").strip()
+
+    if not content:
+        flash("Comment cannot be empty.", "danger")
+    elif ticket["status"] == "closed":
+        flash("Closed tickets do not accept new comments. Reopen the ticket first.", "danger")
+    else:
+        try:
+            # add_comment also updates first_response_at and writes the activity log.
+            add_comment(ticket_id, g.user["id"], content)
+        except PermissionError:
+            abort(403)
+        except ValueError:
+            flash("Your comment could not be added.", "danger")
+        else:
+            flash("Comment added.", "success")
+    return redirect(url_for("ticket_detail", ticket_id=ticket_id) + "#conversation")
+
+
+@app.route("/tickets/<int:ticket_id>/assign", methods=["POST"])
+@login_required
+@role_required(*STAFF_ROLES)
+def ticket_assign(ticket_id):
+    load_ticket_or_abort(ticket_id)
+    agent_id = parse_id(request.form.get("agent_id"))
+
+    if agent_id is None:
+        flash("Please choose an agent.", "danger")
+    else:
+        try:
+            # assign_ticket rejects inactive, missing and non-agent users.
+            assign_ticket(ticket_id, g.user["id"], agent_id)
+        except PermissionError:
+            abort(403)
+        except ValueError:
+            flash("Tickets can only be assigned to an active agent.", "danger")
+        else:
+            flash(f"Ticket assigned to {username_for(agent_id, get_user_lookup())}.", "success")
+    return redirect(url_for("ticket_detail", ticket_id=ticket_id))
+
+
+@app.route("/tickets/<int:ticket_id>/status", methods=["POST"])
+@login_required
+def ticket_status(ticket_id):
+    ticket = load_ticket_or_abort(ticket_id)
+    new_status = request.form.get("status", "")
+
+    if new_status not in ALLOWED_TRANSITIONS.get(ticket["status"], set()):
+        flash("This status change is not allowed.", "danger")
+    else:
+        try:
+            update_ticket_status(ticket_id, g.user["id"], new_status)
+        except PermissionError:
+            abort(403)
+        except ValueError:
+            flash("The status could not be changed.", "danger")
+        else:
+            if new_status == "closed":
+                flash("Ticket closed.", "success")
+            elif ticket["status"] == "closed":
+                flash("Ticket reopened.", "success")
+            else:
+                flash(f"Status changed to {STATUS_LABELS[new_status]}.", "success")
+    return redirect(url_for("ticket_detail", ticket_id=ticket_id))
+
+
+@app.route("/tickets/<int:ticket_id>/priority", methods=["POST"])
+@login_required
+@role_required(*STAFF_ROLES)
+def ticket_priority(ticket_id):
+    ticket = load_ticket_or_abort(ticket_id)
+    new_priority = request.form.get("priority", "")
+
+    if new_priority not in VALID_PRIORITIES:
+        flash("Please choose a valid priority.", "danger")
+    elif new_priority == ticket["priority"]:
+        flash("The priority is unchanged.", "info")
+    else:
+        try:
+            update_ticket_priority(ticket_id, g.user["id"], new_priority)
+        except PermissionError:
+            abort(403)
+        except ValueError:
+            flash("The priority could not be changed.", "danger")
+        else:
+            flash(f"Priority changed to {PRIORITY_LABELS[new_priority]}.", "success")
+    return redirect(url_for("ticket_detail", ticket_id=ticket_id))
 
 
 # ---------------------------------------------------------------- error pages
