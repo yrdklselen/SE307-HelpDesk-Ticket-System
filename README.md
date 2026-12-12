@@ -519,7 +519,7 @@ The team follows a feature-based development workflow:
 8. Merge approved changes into the main branch.
 9. Run integration tests after combining modules.
 
-## External code, libraries and AI tools
+## External code and libraries
 
 | What | Used for |
 |---|---|
@@ -533,15 +533,6 @@ The team follows a feature-based development workflow:
 | Git and GitHub | Version control and collaboration |
 
 The interface uses no external CSS, JavaScript or chart libraries. Icons are inline SVG drawn in `templates/_icons.html`.
-
-### AI tools
-
-The team used AI assistants during development:
-
-- **ChatGPT:** general development assistance when needed during the project.
-- **Claude Code (Anthropic):** used in the Flask integration and frontend work for code generation, debugging, writing automated tests, UI refinement, code review and documentation.
-
-AI-generated code and text were reviewed, tested and adjusted by the team members. The project is not presented as entirely manually written. Each member is responsible for, and able to explain, the code in their area.
 
 ## Reports and video
 
