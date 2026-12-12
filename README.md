@@ -494,35 +494,6 @@ The table below describes each member's responsibilities and main files, based o
 | Nisa Bahar Ciğer | Ticket management, comments, activity logging | `src/tickets.py`, `src/comments.py`, `src/activity_log.py` |
 | Hasan Furkan Hendan | Response-time statistics, automatic priority rules, CSV export, initial demo ticket generation | `src/statistics.py`, `src/priority.py`, `src/export.py`, `tests/test_statistics_automation.py` |
 
-### Selenur Yurdakul — application integration and frontend
-
-Selenur built the web application on top of the team's backend modules. The business rules (ticket permissions, status transitions, comment rules, priority rules, statistics formulas and the database schema) remain the original implementations of the members listed above; Selenur's work calls them from the web layer.
-
-- **Flask application:** routes, request handling and error pages (`app.py`).
-- **Authentication integration:** sign-in, registration and sign-out pages using `src/users.py`.
-- **Session management and CSRF protection:** per-session tokens, session reset on sign-in, and revalidation of the user on every request.
-- **Application-level authorization:** role checks on every route, and requester-only views of their own tickets.
-- **Frontend and responsive design:** all templates and `static/style.css`, for desktop, tablet and mobile.
-- **Ticket management integration:** list, search and filters, creation, detail page, assignment, status and priority forms.
-- **Comment and activity history integration:** the conversation view and activity timeline.
-- **Dashboard (additional feature):** data processing in `src/dashboard.py` and dynamic SVG charts in `templates/dashboard.html`.
-- **Statistics integration:** response and resolution times on the dashboard and ticket pages.
-- **CSV export integration:** the export route, filters, formula protection and download headers, using `src/export.py`.
-- **Admin user management interface:** user list, account creation and safe deactivation.
-- **Backend compatibility repairs:**
-  - Restored the activity logging functions that the other modules depend on.
-  - Made `src/statistics.py` and `src/export.py` accept SQLite row objects and mixed-case status values.
-- **Fixes found during quality-assurance testing:**
-  - `src/priority.py`: Turkish capital letters and whole-word keyword matching.
-  - `src/users.py`: rejecting whitespace-only passwords and handling missing usernames.
-
-  The keyword lists, validation rules and other business rules are unchanged.
-- **Automated tests:**
-  - Application and regression tests: `test_flask.py`, `test_ticket_routes.py`, `test_dashboard.py`, `test_admin_and_export.py`, `test_backend_regression.py`.
-  - Quality-assurance tests: `test_qa_backend_rules.py`, `test_qa_priority_statistics_export.py`, `test_qa_workflows.py`, `test_qa_targeted_fixes.py`.
-
-Every member commits their own work using their own GitHub account. Some commits appear under different Git author names (for example a full name and a GitHub username), depending on each member's local Git configuration.
-
 ### GitHub branches
 
 | Member | Branch |
