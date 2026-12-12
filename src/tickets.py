@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from database import get_connection
 from src.activity_log import _insert_log
+from src.priority import calculate_priority
 
 VALID_CATEGORIES = ("hardware", "software", "network", "account", "other")
 VALID_PRIORITIES = ("low", "medium", "high", "critical")
@@ -21,13 +22,25 @@ def _get_ticket(connection, ticket_id):
     )
     return cursor.fetchone()
 
-def create_ticket(created_by, title, description, category, priority="medium"):
+def create_ticket(created_by, title, description, category, priority=None):
     title = (title or "").strip()
     description = (description or "").strip()
     if not title or not description:
         raise ValueError("Baslik ve aciklama bos olamaz.")
     if category not in VALID_CATEGORIES:
         raise ValueError(f"Gecersiz category: {category}. Olmasi gerekenler: {VALID_CATEGORIES}")
+    if priority is None or str(priority).strip() == "":
+        priority = calculate_priority(
+            {
+                "title": title,
+                "description": description,
+                "category": category,
+                "created_at": _now(),
+            }
+        )
+        priority = str(priority).strip().lower()
+    else:
+        priority = str(priority).strip().lower()
     if priority not in VALID_PRIORITIES:
         raise ValueError(f"Gecersiz priority: {priority}")
 

@@ -1,4 +1,4 @@
-# SE307-28 - Database Design
+﻿# SE307-28 - Database Design
 
 ## 1. Overview
 
@@ -90,7 +90,7 @@ Stores technical support requests.
 - Tickets are closed instead of physically deleted.
 - The first staff response and closing times are recorded.
 
-Automatic priority integration is still pending.
+Automatic priority assignment is integrated into ticket creation when no explicit priority is provided. Further rule validation is pending.
 
 ## 4. Comments Table
 
@@ -256,7 +256,7 @@ Core interactions between these modules have been verified through automated int
 - User lookup by ID and username
 - Account deactivation
 - Automated database and user management tests
-- Synthetic demo user generation
+- Synthetic demo user, ticket, comment, and activity record generation
 - Core ticket management integration
 - Comments and activity logging integration
 - Active agent assignment verification
@@ -266,11 +266,11 @@ Core interactions between these modules have been verified through automated int
 
 ### Pending Components
 
-- Integration with statistics and automatic priority rules
+- Statistics integration and automatic priority rule validation
 - CSV export integration
 - Flask session management
 - Application-level authorization
-- Demo ticket and comment generation
+- Final demo data verification during application integration
 - Full application integration testing
 - End-to-end workflow verification
 
@@ -314,7 +314,8 @@ The tests verify database constraints, user management functionality, and intera
 | tests/test_database.py | 6 | 6 | 0 |
 | tests/test_users.py | 19 | 19 | 0 |
 | tests/test_integration.py | 14 | 14 | 0 |
-| Total | 39 | 39 | 0 |
+| Statistics and automation | 4 | 4 | 0 |
+| Total | 43 | 43 | 0 |
 
 ### Database Tests
 
@@ -380,12 +381,12 @@ python -m unittest discover -s tests -v
 
 ### Test Results
 
-All 39 database, user management, and backend integration tests passed successfully.
+All 43 available automated tests passed successfully.
 
 Latest verified test output:
 
 ```text
-Ran 39 tests in 13.713s
+Ran 43 tests in 18.131s
 
 OK
 ```
@@ -396,7 +397,7 @@ Full application integration testing is still pending.
 
 ## 13. Demo Data Generation
 
-The `seed_data.py` script creates synthetic demo user accounts.
+The `seed_data.py` script creates synthetic users, tickets, comments, and activity records.
 
 Run the script from the project root:
 
@@ -437,7 +438,7 @@ They must not be used in a production environment.
 - Stores hashed passwords.
 - Skips existing demo usernames.
 - Does not delete existing records.
-- Can be executed repeatedly without creating duplicate users.
+- Can be executed repeatedly without duplicating demo users or tickets.
 
 ### Verified Seeding Results
 
@@ -452,7 +453,32 @@ The second execution confirmed that duplicate demo users are not created.
 
 The generated SQLite database file is excluded from Git.
 
-Demo tickets, comments, and activity records will be added after further module integration.
+### Verified Demo Dataset
+
+| Record Type | Count |
+|---|---:|
+| Users | 6 |
+| Tickets | 10 |
+| Comments | 8 |
+| Activity logs | 34 |
+
+### Ticket Status Distribution
+
+| Status | Count |
+|---|---:|
+| open | 4 |
+| in_progress | 3 |
+| closed | 3 |
+
+The combined seeding script was executed twice against a fresh temporary SQLite database. The second execution created no additional users, tickets, or comments. All record counts remained unchanged.
+
+Ticket, comment, and activity record inserts use a shared transaction. User creation is handled separately through the user management module.
+
+The combined demo script integrates the original demo user implementation by Yagmur Dogan and the initial demo ticket implementation by Hasan Furkan Hendan.
+
+Existing records are preserved. The script does not migrate or repair previously generated legacy demo records.
+
+Demo seeding was verified manually. Dedicated automated seed tests have not been added.
 
 ## 14. Module Integration Guidelines
 
@@ -656,22 +682,23 @@ OK
 | Database | 6 | 6 | 0 |
 | User management | 19 | 19 | 0 |
 | Backend integration | 14 | 14 | 0 |
-| Total | 39 | 39 | 0 |
+| Statistics and automation | 4 | 4 | 0 |
+| Total | 43 | 43 | 0 |
 
-All 39 currently available tests passed successfully.
+All 43 currently available tests passed successfully.
 
 The integration tests use isolated temporary databases without modifying the application database.
 
 ### Remaining Integration Work
 
-- Automatic priority integration
+- Automatic priority rule validation
 - Response-time statistics integration
 - CSV export integration
 - Statistics and automation module testing
 - Flask route testing
 - Session management testing
 - Application-level authorization testing
-- Demo ticket and comment generation
+- Final demo data verification during application integration
 - Full application workflow testing
 - Clean environment installation and execution verification
 

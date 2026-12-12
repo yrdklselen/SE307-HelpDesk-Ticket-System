@@ -1,4 +1,4 @@
-# SE307-28 Help-Desk Ticket System
+﻿# SE307-28 Help-Desk Ticket System
 
 **Course:** SE307 Programming with Python · Fall 2026–27  
 **Topic code:** SE307-28  
@@ -91,7 +91,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-**6. Initialize the database and generate demo users**
+**6. Initialize the database and generate demo data**
 
 ```bash
 python seed_data.py
@@ -161,7 +161,7 @@ Detailed database documentation:
 
 The project uses synthetic data for development and testing.
 
-To generate demo user accounts:
+To generate demo users, tickets, comments, and activity records:
 
 ```bash
 python seed_data.py
@@ -180,11 +180,11 @@ Demo usernames and passwords are defined in `seed_data.py`.
 
 These credentials are intended exclusively for local development, testing, and project demonstrations. They must not be used in a production environment.
 
-The script can be executed multiple times without creating duplicate users.
+The script can be executed repeatedly without duplicating demo users or tickets.
 
 The generated SQLite database is excluded from version control.
 
-Demo tickets and comments will be added after further module integration.
+On a fresh database, the script creates 6 users, 10 tickets, 8 comments, and 34 activity records. The ticket distribution is 4 open, 3 in_progress, and 3 closed. Two consecutive executions were verified successfully using a temporary database.
 
 ## Automated Testing
 
@@ -223,9 +223,10 @@ python -m unittest discover -s tests -p "test_integration.py" -v
 | test_database.py | 6 | 6 | 0 |
 | test_users.py | 19 | 19 | 0 |
 | test_integration.py | 14 | 14 | 0 |
-| Total | 39 | 39 | 0 |
+| test_statistics_automation.py | 4 | 4 | 0 |
+| Total | 43 | 43 | 0 |
 
-All 39 database, user management, and backend integration tests passed successfully.
+All 43 available automated tests passed successfully.
 
 ### Database Test Coverage
 
@@ -283,7 +284,7 @@ The rollback test verifies that a ticket is not saved when its associated activi
 ### Latest Verified Test Output
 
 ```text
-Ran 39 tests in 13.713s
+Ran 43 tests in 18.131s
 
 OK
 ```
@@ -381,9 +382,9 @@ The following table describes team responsibilities and development contribution
 | Member | Main responsibilities | Main files / parts |
 |---|---|---|
 | Selenur Yurdakul | Flask integration, dashboard, frontend coordination | `app.py`, `src/dashboard.py`, `templates/`, `static/` |
-| Yağmur Doğan | Database design, SQLite implementation, user management, automated testing, backend integration testing, demo user generation, database documentation | `database.py`, `src/users.py`, `tests/test_database.py`, `tests/test_users.py`, `tests/test_integration.py`, `seed_data.py`, `docs/database_design.md` |
+| Yağmur Doğan | Database design, SQLite implementation, user management, automated testing, backend integration testing, demo data integration and verification, database documentation | `database.py`, `src/users.py`, `tests/test_database.py`, `tests/test_users.py`, `tests/test_integration.py`, `seed_data.py`, `docs/database_design.md` |
 | Nisa Bahar Ciğer | Ticket management, comments, activity logging | `src/tickets.py`, `src/comments.py`, `src/activity_log.py` |
-| Hasan Furkan Hendan | Response-time statistics, automatic priority rules, CSV export | `src/statistics.py`, `src/priority.py`, `src/export.py`, `tests/test_statistics_automation.py` |
+| Hasan Furkan Hendan | Response-time statistics, automatic priority rules, CSV export, initial demo ticket generation | `src/statistics.py`, `src/priority.py`, `src/export.py`, `tests/test_statistics_automation.py` |
 
 Every member commits their own work using their own GitHub account.
 
@@ -456,11 +457,11 @@ Any additional external resources will be documented during development.
 - [x] Comments and activity logging implementation
 - [x] Backend integration tests
 - [x] Core database and ticket module compatibility verification
-- [x] All 39 current automated tests passed
+- [x] All 43 current automated tests passed
 
 ### In Progress
 
-- [ ] Automatic priority rules
+- [ ] Automatic priority rules validation and refinement
 - [ ] Response-time statistics
 - [ ] CSV export
 - [ ] Flask application integration
@@ -472,7 +473,7 @@ Any additional external resources will be documented during development.
 - [ ] Statistics and automation module compatibility verification
 - [ ] Application-level authorization verification
 - [ ] Flask session management testing
-- [ ] Demo ticket and comment generation
+- [x] Demo ticket, comment, and activity record generation
 - [ ] Full application integration testing
 - [ ] Application screenshots
 - [ ] Clean environment installation and execution verification
