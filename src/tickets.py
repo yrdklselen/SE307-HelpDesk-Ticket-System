@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from database import get_connection
 from src.activity_log import _insert_log
+from src.priority import calculate_priority
 
 VALID_CATEGORIES = ("hardware", "software", "network", "account", "other")
 VALID_PRIORITIES = ("low", "medium", "high", "critical")
@@ -16,20 +17,6 @@ ALLOWED_TRANSITIONS = {
 
 def _now():
     return datetime.now(timezone.utc).isoformat()
-
-def _get_auto_priority(title, description, category):
-    """Furkan'in modulu icin entegrasyon noktasi (Yagmur'un 4. maddesi).
-    Furkan'in fonksiyonu yoksa / hata verirse varsayilan medium doner, sistem cökmez."""
-    try:
-        from src.auto_priority import suggest_priority
-        result = suggest_priority(title, description, category)
-        if result in VALID_PRIORITIES:
-            return result
-        return "medium"
-    except ImportError:
-        return "medium"
-    except Exception:
-        return "medium"
 
 def _get_user(connection, user_id):
     cursor = connection.execute(
@@ -51,8 +38,18 @@ def create_ticket(created_by, title, description, category, priority=None):
     if category not in VALID_CATEGORIES:
         raise ValueError(f"Gecersiz category: {category}. Olmasi gerekenler: {VALID_CATEGORIES}")
     # priority verilmediyse Furkan'in otomatik onceligi calisir
-    if priority is None:
-        priority = _get_auto_priority(title, description, category)
+    if priority is None or str(priority).strip() == "":
+        priority = calculate_priority(
+            {
+                "title": title,
+                "description": description,
+                "category": category,
+                "created_at": _now(),
+            }
+        )
+        priority = str(priority).strip().lower()
+    else:
+        priority = str(priority).strip().lower()
     if priority not in VALID_PRIORITIES:
         raise ValueError(f"Gecersiz priority: {priority}")
 
@@ -84,7 +81,7 @@ def get_ticket_by_id(ticket_id):
         connection.close()
 
 def get_ticket_for_user(ticket_id, requesting_user_id):
-    """Selenur icin: requester sadece kendi ticket'ini gorebilir (Yagmur'un 5. maddesi)."""
+    """Selenur icin: requester sadece kendi ticket'ini gorebilir."""
     connection = get_connection()
     try:
         user = _get_user(connection, requesting_user_id)
@@ -172,13 +169,12 @@ def update_ticket_status(ticket_id, user_id, new_status):
         old_status = ticket["status"]
         if old_status == new_status:
             return True
-        # Gecis kurali kontrolu
         if new_status not in ALLOWED_TRANSITIONS.get(old_status, set()):
             raise ValueError(f"Gecersiz durum gecisi: {old_status} -> {new_status}. Izinli gecisler: {ALLOWED_TRANSITIONS}")
         if new_status == "closed":
             closed_at = now
         elif old_status == "closed":
-            closed_at = None  # yeniden acildi
+            closed_at = None
         else:
             closed_at = ticket["closed_at"]
         connection.execute("""
@@ -194,7 +190,7 @@ def update_ticket_status(ticket_id, user_id, new_status):
         connection.close()
 
 def update_ticket_priority(ticket_id, user_id, new_priority):
-    # Yagmur'un 1. maddesi: sadece agent/admin degistirebilir, requester degistiremez (kendi ticket'i bile olsa)
+    # Yagmur'un 1. maddesi: sadece agent/admin degistirebilir
     if new_priority not in VALID_PRIORITIES:
         raise ValueError(f"Gecersiz priority: {new_priority}")
     now = _now()
