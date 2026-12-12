@@ -11,7 +11,13 @@
       {% else %}Support requests you have submitted.{% endif %}
     </p>
   </div>
-  <a class="btn btn-primary" href="{{ url_for('create_ticket') }}">{{ icon("plus", 16) }}<span>Create Ticket</span></a>
+  <div class="header-actions">
+    {% if g.user.role in staff_roles %}
+      <a class="btn btn-secondary" href="{{ url_for('export_tickets', **active_filters) }}"
+         title="Download the tickets shown below as a CSV file">{{ icon("download", 16) }}<span>Export CSV</span></a>
+    {% endif %}
+    <a class="btn btn-primary" href="{{ url_for('create_ticket') }}">{{ icon("plus", 16) }}<span>Create Ticket</span></a>
+  </div>
 </div>
 
 <form class="filter-bar card" method="get" action="{{ url_for('tickets') }}" role="search">
@@ -93,12 +99,12 @@
               <td>{{ status_badge(ticket.status) }}</td>
               <td class="hide-sm">
                 {% if ticket.assigned_to %}{{ users[ticket.assigned_to].username if ticket.assigned_to in users else "Unknown user" }}
-                {% else %}<span class="muted">Unassigned</span>{% endif %}
+                {% else %}<span class="unassigned">Unassigned</span>{% endif %}
               </td>
               <td class="hide-md nowrap">{{ ticket.created_at|date }}</td>
               <td class="cell-action">
-                <a class="btn btn-ghost btn-sm" href="{{ url_for('ticket_detail', ticket_id=ticket.id) }}"
-                   aria-label="View details of ticket #{{ ticket.id }}">View</a>
+                <a class="link-action" href="{{ url_for('ticket_detail', ticket_id=ticket.id) }}"
+                   aria-label="View details of ticket #{{ ticket.id }}">View {{ icon("arrow-right", 14) }}</a>
               </td>
             </tr>
           {% endfor %}

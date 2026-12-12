@@ -12,6 +12,7 @@
   </div>
 </div>
 
+<div class="form-layout">
 <section class="card form-card">
   <form method="post" action="{{ url_for('create_ticket') }}" class="form" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -43,7 +44,7 @@
 
     <div class="field{% if errors.description %} has-error{% endif %}">
       <label for="description">Description</label>
-      <textarea id="description" name="description" rows="7" required
+      <textarea id="description" name="description" rows="5" required
                 aria-describedby="description-hint{% if errors.description %} description-error{% endif %}"
                 {% if errors.description %}aria-invalid="true"{% endif %}>{{ form.description }}</textarea>
       {% if errors.description %}<p class="field-error" id="description-error">{{ errors.description }}</p>{% endif %}
@@ -61,4 +62,16 @@
     </div>
   </form>
 </section>
+
+<aside class="card guide-card" aria-labelledby="guidelines-title">
+  <h2 id="guidelines-title" class="section-title">{{ icon("lightbulb") }} Ticket Guidelines</h2>
+  <ul class="guide-list">
+    <li>{{ icon("check", 16) }}<span>Write a clear and descriptive title.</span></li>
+    <li>{{ icon("check", 16) }}<span>Select the most relevant category.</span></li>
+    <li>{{ icon("check", 16) }}<span>Describe what happened and when it started.</span></li>
+    <li>{{ icon("check", 16) }}<span>Include relevant error messages.</span></li>
+    <li class="guide-warning">{{ icon("lock", 16) }}<span>Never share passwords or sensitive information.</span></li>
+  </ul>
+</aside>
+</div>
 {% endblock %}

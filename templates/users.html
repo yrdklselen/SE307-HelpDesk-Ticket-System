@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}User Management{% endblock %}
+{% block page_title %}User Management{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>User Management</h1>
+    <p class="muted">Create accounts and manage access for requesters, agents and administrators.</p>
+  </div>
+  <a class="btn btn-primary" href="{{ url_for('create_user_page') }}">{{ icon("user-plus", 16) }}<span>Create User</span></a>
+</div>
+
+<form class="filter-bar card" method="get" action="{{ url_for('users') }}" role="search">
+  <div class="search-field">
+    {{ icon("search", 16) }}
+    <label class="visually-hidden" for="q">Search by username</label>
+    <input id="q" name="q" type="search" value="{{ filters.q }}" placeholder="Search by username" maxlength="50">
+  </div>
+
+  <label class="visually-hidden" for="role">Role</label>
+  <select id="role" name="role" class="select">
+    <option value="">All roles</option>
+    {% for value, label in role_labels.items() %}
+      <option value="{{ value }}" {% if filters.role == value %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+
+  <label class="visually-hidden" for="status">Account status</label>
+  <select id="status" name="status" class="select">
+    <option value="">All statuses</option>
+    <option value="active" {% if filters.status == "active" %}selected{% endif %}>Active</option>
+    <option value="inactive" {% if filters.status == "inactive" %}selected{% endif %}>Inactive</option>
+  </select>
+
+  <div class="filter-actions">
+    <button type="submit" class="btn btn-secondary">Apply</button>
+    {% if has_filters %}<a class="btn btn-ghost" href="{{ url_for('users') }}">Clear filters</a>{% endif %}
+  </div>
+</form>
+
+{% if user_rows %}
+  <p class="result-count">
+    {{ user_rows|length }} {{ "user" if user_rows|length == 1 else "users" }}{% if has_filters %} match your filters{% endif %}
+  </p>
+  {# No scroll wrapper here: it would clip the deactivate confirmation panel. #}
+  <div class="table-card card users-table-card">
+    <div>
+      <table class="table">
+        <thead>
+          <tr>
+            <th scope="col">Username</th>
+            <th scope="col">Role</th>
+            <th scope="col" class="hide-sm">Status</th>
+            <th scope="col" class="hide-sm">Created</th>
+            <th scope="col"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for user in user_rows %}
+            <tr>
+              <td>
+                <div class="cell-user">
+                  <span class="avatar avatar-sm" aria-hidden="true">{{ user.username[:1]|upper }}</span>
+                  <span>{{ user.username }}{% if user.id == g.user.id %} <span class="muted">(you)</span>{% endif %}</span>
+                </div>
+              </td>
+              <td>
+                <div class="badge-stack">
+                  <span class="badge badge-role-{{ user.role }}">{{ role_labels.get(user.role, user.role) }}</span>
+                  {# On phones the Status column is hidden, so the status is shown here instead. #}
+                  {% if user.is_active %}<span class="badge badge-active show-sm">Active</span>
+                  {% else %}<span class="badge badge-inactive show-sm">Inactive</span>{% endif %}
+                </div>
+              </td>
+              <td class="hide-sm">
+                {% if user.is_active %}<span class="badge badge-active"><span class="badge-dot"></span>Active</span>
+                {% else %}<span class="badge badge-inactive"><span class="badge-dot"></span>Inactive</span>{% endif %}
+              </td>
+              <td class="hide-sm nowrap">{{ user.created_at|date }}</td>
+              <td class="cell-action">
+                {% if user.is_active and user.id != g.user.id %}
+                  <details class="confirm">
+                    <summary class="btn btn-ghost btn-sm btn-danger-text">Deactivate</summary>
+                    <div class="confirm-panel" role="dialog" aria-label="Confirm deactivation of {{ user.username }}">
+                      <p class="confirm-title">Deactivate {{ user.username }}?</p>
+                      <p class="confirm-text">They will be signed out and can no longer sign in.
+                        Their tickets, comments and activity history are kept, and assigned tickets are not reassigned.</p>
+                      <form method="post" action="{{ url_for('deactivate_user_page', user_id=user.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="confirm" value="yes">
+                        <button type="submit" class="btn btn-danger btn-sm">Yes, deactivate</button>
+                      </form>
+                    </div>
+                  </details>
+                {% else %}
+                  <span class="muted">—</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% else %}
+  <div class="empty-state card">
+    <span class="empty-icon">{{ icon("search", 22) }}</span>
+    <h2>No matching users</h2>
+    <p class="muted">Try a different username or remove some filters.</p>
+    <a class="btn btn-secondary" href="{{ url_for('users') }}">Clear filters</a>
+  </div>
+{% endif %}
+{% endblock %}

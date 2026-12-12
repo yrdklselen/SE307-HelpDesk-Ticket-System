@@ -12,7 +12,6 @@
     <p class="muted">
       Welcome, {{ g.user.username }}.
       {% if is_staff %}Here is the current state of all support tickets.{% else %}Here is the current state of your support requests.{% endif %}
-      <span class="badge badge-role-{{ g.user.role }}">{{ role_labels.get(g.user.role, g.user.role) }}</span>
     </p>
   </div>
   <div class="header-actions">

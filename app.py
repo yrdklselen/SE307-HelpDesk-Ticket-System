@@ -14,19 +14,22 @@ from functools import wraps
 from pathlib import Path
 
 from flask import (
-    Flask, abort, flash, g, redirect, render_template, request, session, url_for,
+    Flask, Response, abort, flash, g, redirect, render_template, request, session, url_for,
 )
 
 import database
 from src.activity_log import get_logs_for_user
 from src.comments import add_comment, get_comments_for_user
 from src.dashboard import get_dashboard_data
+from src.export import tickets_to_csv_string
 from src.tickets import (
     ALLOWED_TRANSITIONS, VALID_CATEGORIES, VALID_PRIORITIES, VALID_STATUSES,
     assign_ticket, create_ticket, get_all_tickets, get_ticket_for_user,
     update_ticket_priority, update_ticket_status,
 )
-from src.users import authenticate_user, create_user, get_user_by_id, get_user_by_username
+from src.users import (
+    authenticate_user, create_user, deactivate_user, get_user_by_id, get_user_by_username,
+)
 
 # Optionally point the existing database module at another file (e.g. a demo DB).
 # database.py itself is not modified; we only change which file it opens.
@@ -366,9 +369,9 @@ def dashboard():
 
 # ---------------------------------------------------------------- tickets
 
-@app.route("/tickets")
-@login_required
-def tickets():
+def get_filtered_tickets():
+    """Read the ticket filters from the URL and return (filters, ticket_rows).
+    Shared by the ticket list and the CSV export so both always match."""
     # Read filters from the URL (?q=...&status=...) so they survive a page refresh.
     filters = {
         "q": request.args.get("q", "").strip()[:100],
@@ -407,13 +410,60 @@ def tickets():
     )
     if only_unassigned:
         ticket_rows = [row for row in ticket_rows if row["assigned_to"] is None]
+    return filters, ticket_rows
 
+
+@app.route("/tickets")
+@login_required
+def tickets():
+    filters, ticket_rows = get_filtered_tickets()
+    # Only the filters that are set are passed on to the export link.
+    active_filters = {key: value for key, value in filters.items() if value}
     return render_template(
         "tickets.html", active_page="tickets", tickets=ticket_rows, filters=filters,
-        has_filters=any(filters.values()), users=get_user_lookup(),
+        has_filters=bool(active_filters), active_filters=active_filters, users=get_user_lookup(),
         agents=get_agents() if is_staff() else [],
         statuses=VALID_STATUSES, priorities=VALID_PRIORITIES, categories=VALID_CATEGORIES,
     )
+
+
+# Columns of the exported CSV file. Password hashes or other user fields are never included.
+EXPORT_FIELDS = ["id", "title", "description", "category", "priority", "status",
+                 "created_by", "assigned_to", "created_at", "updated_at",
+                 "first_response_at", "closed_at"]
+
+
+def csv_safe(value):
+    """Stop spreadsheet programs from running a cell as a formula
+    (e.g. a title like '=HYPERLINK(...)'). Only the exported copy is changed."""
+    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
+
+
+@app.route("/tickets/export")
+@login_required
+@role_required(*STAFF_ROLES)
+def export_tickets():
+    _, ticket_rows = get_filtered_tickets()   # same filters as the ticket list
+    user_lookup = get_user_lookup()
+
+    export_rows = []
+    for ticket in ticket_rows:
+        row = {field: ticket[field] for field in EXPORT_FIELDS}
+        # Show usernames instead of user IDs.
+        row["created_by"] = username_for(ticket["created_by"], user_lookup)
+        row["assigned_to"] = username_for(ticket["assigned_to"], user_lookup) if ticket["assigned_to"] else ""
+        export_rows.append({key: csv_safe(value) for key, value in row.items()})
+
+    # The CSV is built in memory with the existing export module; no file is written.
+    # The BOM (﻿) lets Excel recognise the text as UTF-8.
+    csv_text = "﻿" + tickets_to_csv_string(export_rows, fields=EXPORT_FIELDS)
+    filename = f"helpdesk_tickets_{datetime.now(timezone.utc).strftime('%Y-%m-%d')}.csv"
+    return Response(csv_text, mimetype="text/csv; charset=utf-8", headers={
+        "Content-Disposition": f'attachment; filename="{filename}"',
+        "Cache-Control": "no-store",
+    })
 
 
 @app.route("/tickets/new", methods=["GET", "POST"], endpoint="create_ticket")
@@ -573,6 +623,118 @@ def ticket_priority(ticket_id):
         else:
             flash(f"Priority changed to {PRIORITY_LABELS[new_priority]}.", "success")
     return redirect(url_for("ticket_detail", ticket_id=ticket_id))
+
+
+# ---------------------------------------------------------------- user management (admin only)
+
+def get_users(search="", role="", status=""):
+    """Read-only user list for the admin page. password_hash is never selected."""
+    query = "SELECT id, username, role, is_active, created_at FROM users WHERE 1=1"
+    params = []
+    if search:
+        query += " AND username LIKE ?"
+        params.append(f"%{search}%")
+    if role:
+        query += " AND role = ?"
+        params.append(role)
+    if status == "active":
+        query += " AND is_active = 1"
+    elif status == "inactive":
+        query += " AND is_active = 0"
+    connection = database.get_connection()
+    try:
+        return connection.execute(query + " ORDER BY username", params).fetchall()
+    finally:
+        connection.close()
+
+
+def count_active_admins():
+    connection = database.get_connection()
+    try:
+        return connection.execute(
+            "SELECT COUNT(*) FROM users WHERE role = ? AND is_active = 1", ("admin",)
+        ).fetchone()[0]
+    finally:
+        connection.close()
+
+
+@app.route("/users")
+@login_required
+@role_required("admin")
+def users():
+    filters = {
+        "q": request.args.get("q", "").strip()[:50],
+        "role": request.args.get("role", ""),
+        "status": request.args.get("status", ""),
+    }
+    if filters["role"] not in ROLE_LABELS:
+        filters["role"] = ""
+    if filters["status"] not in ("active", "inactive"):
+        filters["status"] = ""
+    user_rows = get_users(filters["q"], filters["role"], filters["status"])
+    return render_template("users.html", active_page="users", user_rows=user_rows,
+                           filters=filters, has_filters=any(filters.values()))
+
+
+@app.route("/users/new", methods=["GET", "POST"], endpoint="create_user_page")
+@login_required
+@role_required("admin")
+def new_user():
+    form = {"username": "", "role": "requester"}
+    errors = {}
+
+    if request.method == "POST":
+        # Passwords are only read here; they are never put back into the form or logged.
+        form = {"username": request.form.get("username", "").strip(),
+                "role": request.form.get("role", "")}
+        password = request.form.get("password", "")
+        confirm_password = request.form.get("confirm_password", "")
+
+        if not form["username"]:
+            errors["username"] = "Please enter a username."
+        if form["role"] not in ROLE_LABELS:
+            errors["role"] = "Please choose a valid role."
+        if password != confirm_password:
+            errors["confirm_password"] = "Passwords do not match."
+
+        if not errors:
+            try:
+                create_user(form["username"], password, form["role"])
+            except ValueError as error:
+                # Backend messages (users.py) are English, e.g. "Username already exists."
+                errors["form"] = str(error)
+            else:
+                flash(f"User {form['username']} has been created.", "success")
+                return redirect(url_for("users"))
+
+        return render_template("create_user.html", active_page="users", form=form,
+                               errors=errors), 400
+
+    return render_template("create_user.html", active_page="users", form=form, errors=errors)
+
+
+@app.route("/users/<int:user_id>/deactivate", methods=["POST"])
+@login_required
+@role_required("admin")
+def deactivate_user_page(user_id):
+    target = get_user_by_id(user_id) if user_id <= MAX_DB_ID else None
+    if target is None:
+        abort(404)
+
+    if request.form.get("confirm") != "yes":
+        flash("Please confirm the deactivation.", "danger")
+    elif target["id"] == g.user["id"]:
+        flash("You cannot deactivate your own account.", "danger")
+    elif not target["is_active"]:
+        flash(f"{target['username']} is already inactive.", "info")
+    elif target["role"] == "admin" and count_active_admins() <= 1:
+        flash("The last active administrator cannot be deactivated.", "danger")
+    elif deactivate_user(user_id):
+        # Tickets, comments and activity stay as they are; nothing is deleted or reassigned.
+        flash(f"{target['username']} has been deactivated.", "success")
+    else:
+        flash("The account could not be deactivated.", "danger")
+    return redirect(url_for("users"))
 
 
 # ---------------------------------------------------------------- error pages

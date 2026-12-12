@@ -354,7 +354,8 @@ a:hover { color: var(--primary-hover); text-decoration: underline; }
 
 /* Table */
 .table-card { padding: 0; overflow: hidden; }
-.table-wrap { overflow-x: auto; }
+/* position: relative keeps visually-hidden (absolute) labels inside the scroll area */
+.table-wrap { position: relative; overflow-x: auto; }
 .table { width: 100%; border-collapse: collapse; }
 .table th {
   padding: var(--space-3) var(--space-4);
@@ -575,6 +576,85 @@ a.metric:hover { text-decoration: none; color: var(--text); border-color: #C7D2F
 .activity-body { min-width: 0; }
 .activity-body p { overflow-wrap: anywhere; }
 .activity-meta { font-size: 12.5px; color: var(--text-muted); }
+
+/* 4d. Phase 5: export, user management, refinements -------- */
+:root { --text-secondary: #526174; } /* slightly darker than --text-muted for small secondary text */
+.muted, .kpi-label, .kpi-sub, .metric-label, .activity-meta, .legend-percent, .bar-percent,
+.result-count, .field-hint { color: var(--text-secondary); }
+
+/* Dashboard refinements */
+.recent-grid { align-items: stretch; }
+.ops-card { gap: var(--space-3) var(--space-8); }
+.ops-list { gap: var(--space-3) var(--space-6); }
+.ops-list li { gap: var(--space-2); }
+
+/* Role and account status badges */
+.badge-role-agent { background: #EFF6FF; color: #1D4ED8; border-color: #DBEAFE; }
+.badge-active { background: var(--success-soft); color: #15803D; border-color: #DCFCE7; }
+.badge-inactive { background: #F1F5F9; color: #64748B; border-color: var(--border); }
+
+/* Table refinements */
+.table tbody tr:hover { background: #F7F7FE; }
+.link-action {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px; border-radius: 6px;
+  font-size: 13px; font-weight: 600; color: var(--primary); white-space: nowrap;
+  transition: background-color var(--transition), color var(--transition);
+}
+.link-action:hover { background: var(--primary-soft); color: var(--primary-hover); text-decoration: none; }
+.unassigned { color: #475569; font-style: italic; }
+.cell-user { display: flex; align-items: center; gap: var(--space-3); font-weight: 550; }
+.users-table-card { overflow: visible; }
+.users-table-card th:first-child { border-top-left-radius: var(--radius-lg); }
+.users-table-card th:last-child { border-top-right-radius: var(--radius-lg); }
+
+/* Buttons for destructive actions */
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:hover { background: #B91C1C; color: #fff; }
+.btn-danger-text { color: var(--danger); }
+.btn-danger-text:hover { background: var(--danger-soft); color: #B91C1C; }
+
+/* Deactivate confirmation (native <details>, no JavaScript needed) */
+.confirm { position: relative; display: inline-block; }
+.confirm summary { list-style: none; }
+.confirm summary::-webkit-details-marker { display: none; }
+.confirm-panel {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 20;
+  width: 280px; padding: var(--space-4); text-align: left; white-space: normal;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: 0 10px 30px rgba(17, 24, 39, 0.12);
+}
+.confirm-title { font-weight: 650; margin-bottom: var(--space-1); }
+.confirm-text { font-size: 13px; color: var(--text-secondary); margin-bottom: var(--space-3); }
+.form-alert { margin-bottom: var(--space-4); }
+
+/* Two-column form pages (create ticket, create user) */
+.form-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.form-layout .form-card { max-width: none; }
+.form-card .form { gap: 14px; }
+.form-card textarea { height: 150px; min-height: 110px; resize: vertical; }
+.guide-card { padding: var(--space-5); }
+.guide-card .section-title { margin-bottom: var(--space-3); }
+.guide-card .section-title .icon { color: var(--primary); }
+.guide-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.guide-list li { display: flex; align-items: flex-start; gap: var(--space-2); font-size: 13.5px; color: #334155; }
+.guide-list li > .icon { color: var(--success); margin-top: 2px; }
+.guide-list li .badge { flex-shrink: 0; min-width: 78px; justify-content: center; }
+.guide-list .guide-warning > .icon { color: var(--warning); }
+
+.badge-stack { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.show-sm { display: none; }
+
+@media (max-width: 960px) {
+  .form-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 560px) {
+  .badge.show-sm { display: inline-flex; }
+  .users-table-card .avatar { display: none; }
+  .users-table-card .table th, .users-table-card .table td { padding: var(--space-3) var(--space-2); }
+  .users-table-card .table th:first-child, .users-table-card .table td:first-child { padding-left: var(--space-3); }
+  .cell-user { overflow-wrap: anywhere; }
+}
 
 /* 5. Auth pages ------------------------------------------- */
 .auth-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 100vh; }
