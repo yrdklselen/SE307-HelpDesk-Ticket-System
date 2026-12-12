@@ -24,7 +24,8 @@ def tickets_to_csv_string(
     buffer = io.StringIO()
     writer = csv.DictWriter(buffer, fieldnames=columns, extrasaction="ignore")
     writer.writeheader()
-    for ticket in tickets:
+    for row in tickets:
+        ticket = dict(row)  # sqlite3.Row'u da kabul etmek icin dict'e cevir
         writer.writerow({col: ticket.get(col, "") for col in columns})
     return buffer.getvalue()
 

@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon, priority_badge, status_badge with context %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block content %}
+{% set s = data.summary %}
+{% set is_staff = g.user.role in staff_roles %}
+
+<div class="page-header dash-header">
+  <div>
+    <h1>Overview</h1>
+    <p class="muted">
+      Welcome, {{ g.user.username }}.
+      {% if is_staff %}Here is the current state of all support tickets.{% else %}Here is the current state of your support requests.{% endif %}
+    </p>
+  </div>
+  <div class="header-actions">
+    <a class="btn btn-secondary" href="{{ url_for('tickets') }}">{{ icon("tickets", 16) }}<span>View Tickets</span></a>
+    <a class="btn btn-primary" href="{{ url_for('create_ticket') }}">{{ icon("plus", 16) }}<span>Create Ticket</span></a>
+  </div>
+</div>
+
+{# ---------- KPI cards: each links to the matching filtered ticket list ---------- #}
+<section class="kpi-grid" aria-label="Ticket counts">
+  <a class="kpi-card" href="{{ url_for('tickets') }}">
+    <span class="kpi-icon kpi-total">{{ icon("tickets") }}</span>
+    <span class="kpi-text">
+      <span class="kpi-label">Total Tickets</span>
+      <span class="kpi-value">{{ s.total }}</span>
+      <span class="kpi-sub">{% if is_staff %}All tickets{% else %}Submitted by you{% endif %}</span>
+    </span>
+  </a>
+  {% for status, label, icon_name in [("open", "Open Tickets", "inbox"), ("in_progress", "In Progress", "clock"), ("closed", "Closed Tickets", "check")] %}
+    <a class="kpi-card" href="{{ url_for('tickets', status=status) }}">
+      <span class="kpi-icon kpi-{{ status }}">{{ icon(icon_name) }}</span>
+      <span class="kpi-text">
+        <span class="kpi-label">{{ label }}</span>
+        <span class="kpi-value">{{ s[status].count }}</span>
+        <span class="kpi-sub">{{ s[status].percent }}% of total</span>
+      </span>
+    </a>
+  {% endfor %}
+</section>
+
+{# ---------- Charts ---------- #}
+<div class="chart-grid">
+  <section class="card chart-card">
+    <div class="card-header"><h2>Ticket Status Overview</h2></div>
+    {% if s.total %}
+      <div class="donut-wrap">
+        <svg class="donut" viewBox="0 0 42 42" role="img" aria-labelledby="donut-title">
+          <title id="donut-title">Ticket status: {% for seg in data.status_chart %}{{ seg.label }} {{ seg.count }} ({{ seg.percent }}%){% if not loop.last %}, {% endif %}{% endfor %}</title>
+          <circle class="donut-track" cx="21" cy="21" r="15.9155"/>
+          {% for seg in data.status_chart if seg.length > 0 %}
+            <circle class="donut-segment donut-{{ seg.status }}" cx="21" cy="21" r="15.9155"
+                    stroke-dasharray="{{ seg.length }} {{ 100 - seg.length }}" stroke-dashoffset="{{ seg.offset }}"/>
+          {% endfor %}
+          <text x="21" y="20.5" class="donut-total">{{ s.total }}</text>
+          <text x="21" y="26" class="donut-caption">tickets</text>
+        </svg>
+        <ul class="chart-legend">
+          {% for seg in data.status_chart %}
+            <li>
+              <span class="legend-swatch donut-{{ seg.status }}"></span>
+              <span class="legend-label">{{ seg.label }}</span>
+              <span class="legend-value">{{ seg.count }}</span>
+              <span class="legend-percent">{{ seg.percent }}%</span>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% else %}
+      <div class="chart-empty">{{ icon("inbox", 22) }}<p>No tickets yet. The chart will appear once tickets are created.</p></div>
+    {% endif %}
+  </section>
+
+  <section class="card chart-card">
+    <div class="card-header"><h2>Priority Distribution</h2></div>
+    {% if s.total %}
+      <ul class="bar-chart">
+        {% for row in data.priority_rows %}
+          <li>
+            <a class="bar-row" href="{{ url_for('tickets', priority=row.priority) }}"
+               aria-label="{{ row.label }}: {{ row.count }} tickets, {{ row.percent }} percent">
+              <span class="bar-label">{{ row.label }}</span>
+              <span class="bar-track" aria-hidden="true"><span class="bar-fill bar-{{ row.priority }}" style="width: {{ row.percent }}%"></span></span>
+              <span class="bar-value">{{ row.count }}</span>
+              <span class="bar-percent">{{ row.percent }}%</span>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div class="chart-empty">{{ icon("flag", 22) }}<p>No priority data yet.</p></div>
+    {% endif %}
+  </section>
+</div>
+
+{# ---------- Performance metrics ---------- #}
+<section class="metric-grid" aria-label="Performance">
+  <div class="metric">
+    <span class="metric-icon">{{ icon("clock", 16) }}</span>
+    <div>
+      <p class="metric-label">Avg. First Response</p>
+      <p class="metric-value{% if not data.avg_response %} is-empty{% endif %}">{{ data.avg_response or "No data yet" }}</p>
+    </div>
+  </div>
+  <div class="metric">
+    <span class="metric-icon">{{ icon("check", 16) }}</span>
+    <div>
+      <p class="metric-label">Avg. Resolution Time</p>
+      <p class="metric-value{% if not data.avg_resolution %} is-empty{% endif %}">{{ data.avg_resolution or "No data yet" }}</p>
+    </div>
+  </div>
+  {% if data.assignments is not none %}
+    <a class="metric" href="{{ url_for('tickets', assigned=g.user.id) }}">
+      <span class="metric-icon">{{ icon("user", 16) }}</span>
+      <div>
+        <p class="metric-label">Assigned to You</p>
+        <p class="metric-value">{{ data.assignments.active }} <span class="metric-note">active · {{ data.assignments.total }} total</span></p>
+      </div>
+    </a>
+  {% endif %}
+  {% if data.unassigned_open is not none %}
+    <a class="metric" href="{{ url_for('tickets', assigned='unassigned') }}">
+      <span class="metric-icon">{{ icon("inbox", 16) }}</span>
+      <div>
+        <p class="metric-label">Unassigned (not closed)</p>
+        <p class="metric-value">{{ data.unassigned_open }}</p>
+      </div>
+    </a>
+  {% endif %}
+</section>
+
+{% if data.operations %}
+  <section class="card ops-card" aria-label="Ticket management operations">
+    <h2>Recorded operations</h2>
+    <ul class="ops-list">
+      {% for op in data.operations %}
+        <li>{{ icon(op.icon, 16) }}<span>{{ op.label }}</span><strong>{{ op.count }}</strong></li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}
+
+{# ---------- Recent tickets and activity ---------- #}
+<div class="recent-grid">
+  <section class="card table-card">
+    <div class="card-header card-header-padded">
+      <h2>Recent Tickets</h2>
+      <a class="link-sm" href="{{ url_for('tickets') }}">View all tickets {{ icon("arrow-right", 14) }}</a>
+    </div>
+    {% if data.recent_tickets %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col">ID</th>
+              <th scope="col">Title</th>
+              <th scope="col" class="hide-sm">Priority</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="hide-sm">Created</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ticket in data.recent_tickets %}
+              <tr>
+                <td class="cell-id">#{{ ticket.id }}</td>
+                <td class="cell-title"><a href="{{ url_for('ticket_detail', ticket_id=ticket.id) }}">{{ ticket.title }}</a></td>
+                <td class="hide-sm">{{ priority_badge(ticket.priority) }}</td>
+                <td>{{ status_badge(ticket.status) }}</td>
+                <td class="hide-sm nowrap">{{ ticket.created_at|date }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="chart-empty">
+        {{ icon("inbox", 22) }}
+        <p>No tickets yet.</p>
+        <a class="btn btn-primary btn-sm" href="{{ url_for('create_ticket') }}">{{ icon("plus", 16) }}<span>Create Ticket</span></a>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-header"><h2>Recent Activity</h2></div>
+    {% if data.recent_activity %}
+      <ol class="activity-feed">
+        {% for item in data.recent_activity %}
+          <li>
+            <span class="activity-icon activity-{{ item.action }}">{{ icon(item.icon, 14) }}</span>
+            <div class="activity-body">
+              <p>
+                <strong>{{ item.label }}</strong>{% if item.change %} to {{ item.change }}{% endif %}
+                on <a href="{{ url_for('ticket_detail', ticket_id=item.ticket_id) }}" title="{{ item.ticket_title }}">#{{ item.ticket_id }}</a>
+              </p>
+              <p class="activity-meta">{{ item.username }} · <time datetime="{{ item.created_at }}">{{ item.created_at|datetime }}</time></p>
+            </div>
+          </li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <div class="chart-empty">{{ icon("history", 22) }}<p>No activity recorded yet.</p></div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

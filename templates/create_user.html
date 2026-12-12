@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Create User{% endblock %}
+{% block page_title %}Create User{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('users') }}">{{ icon("arrow-left", 16) }} Back to User Management</a>
+
+<div class="page-header">
+  <div>
+    <h1>Create a user</h1>
+    <p class="muted">Add an account and choose what the person is allowed to do.</p>
+  </div>
+</div>
+
+<div class="form-layout">
+<section class="card form-card">
+  {% if errors.form %}
+    <div class="flash flash-danger form-alert">{{ icon("alert") }}<span>{{ errors.form }}</span></div>
+  {% endif %}
+  <form method="post" action="{{ url_for('create_user_page') }}" class="form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="field{% if errors.username %} has-error{% endif %}">
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" value="{{ form.username }}" required autofocus
+             autocomplete="off" {% if errors.username %}aria-invalid="true" aria-describedby="username-error"{% endif %}>
+      {% if errors.username %}<p class="field-error" id="username-error">{{ errors.username }}</p>{% endif %}
+    </div>
+
+    <div class="field{% if errors.role %} has-error{% endif %}">
+      <label for="role">Role</label>
+      <select id="role" name="role" class="select" required
+              {% if errors.role %}aria-invalid="true" aria-describedby="role-error"{% endif %}>
+        {% for value, label in role_labels.items() %}
+          <option value="{{ value }}" {% if form.role == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      {% if errors.role %}<p class="field-error" id="role-error">{{ errors.role }}</p>{% endif %}
+    </div>
+
+    {# Password fields are always empty after an error: passwords are never sent back. #}
+    <div class="field">
+      <label for="password">Password</label>
+      <div class="password-field">
+        <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required
+               aria-describedby="password-hint">
+        <button type="button" class="password-toggle" data-toggle-password="password"
+                aria-label="Show password" aria-pressed="false">
+          <span class="when-hidden">{{ icon("eye") }}</span><span class="when-visible">{{ icon("eye-off") }}</span>
+        </button>
+      </div>
+      <p class="field-hint" id="password-hint">At least 8 characters.</p>
+    </div>
+
+    <div class="field{% if errors.confirm_password %} has-error{% endif %}">
+      <label for="confirm_password">Confirm password</label>
+      <div class="password-field">
+        <input id="confirm_password" name="confirm_password" type="password" autocomplete="new-password"
+               minlength="8" required {% if errors.confirm_password %}aria-invalid="true" aria-describedby="confirm-error"{% endif %}>
+        <button type="button" class="password-toggle" data-toggle-password="confirm_password"
+                aria-label="Show password" aria-pressed="false">
+          <span class="when-hidden">{{ icon("eye") }}</span><span class="when-visible">{{ icon("eye-off") }}</span>
+        </button>
+      </div>
+      {% if errors.confirm_password %}<p class="field-error" id="confirm-error">{{ errors.confirm_password }}</p>{% endif %}
+    </div>
+
+    <div class="form-actions">
+      <a class="btn btn-ghost" href="{{ url_for('users') }}">Cancel</a>
+      <button type="submit" class="btn btn-primary">{{ icon("user-plus", 16) }}<span>Create User</span></button>
+    </div>
+  </form>
+</section>
+
+<aside class="card guide-card" aria-labelledby="roles-title">
+  <h2 id="roles-title" class="section-title">{{ icon("shield") }} Roles</h2>
+  <ul class="guide-list">
+    <li><span class="badge badge-role-requester">Requester</span><span>Submits tickets and follows their own requests.</span></li>
+    <li><span class="badge badge-role-agent">Agent</span><span>Works on all tickets: assigns, comments, changes status and priority.</span></li>
+    <li><span class="badge badge-role-admin">Admin</span><span>Everything an agent can do, plus user management.</span></li>
+  </ul>
+</aside>
+</div>
+{% endblock %}

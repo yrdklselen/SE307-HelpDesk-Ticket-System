@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Create Ticket{% endblock %}
+{% block page_title %}Create Ticket{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('tickets') }}">{{ icon("arrow-left", 16) }} Back to Tickets</a>
+
+<div class="page-header">
+  <div>
+    <h1>Create a ticket</h1>
+    <p class="muted">Describe your problem and our support team will get back to you.</p>
+  </div>
+</div>
+
+<div class="form-layout">
+<section class="card form-card">
+  <form method="post" action="{{ url_for('create_ticket') }}" class="form" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="field{% if errors.title %} has-error{% endif %}">
+      <label for="title">Title</label>
+      <input id="title" name="title" type="text" value="{{ form.title }}" required autofocus
+             aria-describedby="title-hint{% if errors.title %} title-error{% endif %}"
+             {% if errors.title %}aria-invalid="true"{% endif %}>
+      {% if errors.title %}<p class="field-error" id="title-error">{{ errors.title }}</p>{% endif %}
+      <p class="field-hint" id="title-hint">A short summary, for example "VPN disconnects every few minutes".</p>
+    </div>
+
+    <div class="field{% if errors.category %} has-error{% endif %}">
+      <label for="category">Category</label>
+      <select id="category" name="category" class="select" required
+              aria-describedby="category-hint{% if errors.category %} category-error{% endif %}"
+              {% if errors.category %}aria-invalid="true"{% endif %}>
+        <option value="" {% if not form.category %}selected{% endif %} disabled>Choose a category</option>
+        {% for value in categories %}
+          <option value="{{ value }}" {% if form.category == value %}selected{% endif %}>
+            {{ category_labels[value] }} — {{ category_hints[value] }}
+          </option>
+        {% endfor %}
+      </select>
+      {% if errors.category %}<p class="field-error" id="category-error">{{ errors.category }}</p>{% endif %}
+      <p class="field-hint" id="category-hint">Choose the area that best matches your problem.</p>
+    </div>
+
+    <div class="field{% if errors.description %} has-error{% endif %}">
+      <label for="description">Description</label>
+      <textarea id="description" name="description" rows="5" required
+                aria-describedby="description-hint{% if errors.description %} description-error{% endif %}"
+                {% if errors.description %}aria-invalid="true"{% endif %}>{{ form.description }}</textarea>
+      {% if errors.description %}<p class="field-error" id="description-error">{{ errors.description }}</p>{% endif %}
+      <p class="field-hint" id="description-hint">Include what happened, when it started and any error messages you saw.</p>
+    </div>
+
+    <div class="info-note">
+      {{ icon("info", 16) }}
+      <span>Priority is automatically determined based on your request.</span>
+    </div>
+
+    <div class="form-actions">
+      <a class="btn btn-ghost" href="{{ url_for('tickets') }}">Cancel</a>
+      <button type="submit" class="btn btn-primary">{{ icon("send", 16) }}<span>Submit ticket</span></button>
+    </div>
+  </form>
+</section>
+
+<aside class="card guide-card" aria-labelledby="guidelines-title">
+  <h2 id="guidelines-title" class="section-title">{{ icon("lightbulb") }} Ticket Guidelines</h2>
+  <ul class="guide-list">
+    <li>{{ icon("check", 16) }}<span>Write a clear and descriptive title.</span></li>
+    <li>{{ icon("check", 16) }}<span>Select the most relevant category.</span></li>
+    <li>{{ icon("check", 16) }}<span>Describe what happened and when it started.</span></li>
+    <li>{{ icon("check", 16) }}<span>Include relevant error messages.</span></li>
+    <li class="guide-warning">{{ icon("lock", 16) }}<span>Never share passwords or sensitive information.</span></li>
+  </ul>
+</aside>
+</div>
+{% endblock %}

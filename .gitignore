@@ -228,5 +228,6 @@ __marimo__/
 *.sqlite3
 *.sqlite3-journal
 *.sqlite3-wal
-*.sqlite3-shm.DS_Store
+*.sqlite3-shm
+.DS_Store
 Icon?
