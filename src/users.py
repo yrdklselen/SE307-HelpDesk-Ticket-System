@@ -3,14 +3,25 @@ from datetime import datetime, timezone
 from database import get_connection
 from werkzeug.security import generate_password_hash, check_password_hash
 
+def _clean_username(username):
+    """Remove surrounding spaces. A missing or non-text username becomes ""."""
+    if not isinstance(username, str):
+        return ""
+    return username.strip()
+
+
 def create_user(username, password, role):
-    username = username.strip()
+    username = _clean_username(username)
 
     if not username:
         raise ValueError("Username cannot be empty.")
 
     if not password or len(password) < 8:
         raise ValueError("Password must be at least 8 characters.")
+
+    # The password itself is never stripped; it only may not be all spaces/tabs.
+    if not password.strip():
+        raise ValueError("Password cannot contain only spaces.")
 
     if role not in ("requester", "agent", "admin"):
         raise ValueError("Invalid user role.")
@@ -57,7 +68,10 @@ def get_user_by_id(user_id):
         connection.close()
 
 def get_user_by_username(username):
-    username = username.strip()
+    username = _clean_username(username)
+    if not username:
+        return None
+
     connection = get_connection()
 
     try:
@@ -73,7 +87,7 @@ def get_user_by_username(username):
         connection.close()    
 
 def authenticate_user(username, password):
-    username = username.strip()
+    username = _clean_username(username)
 
     if not username or not password:
         return None

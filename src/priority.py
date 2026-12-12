@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timezone
 from typing import Any
 
@@ -6,6 +7,21 @@ VALID_PRIORITIES = ("Low", "Medium", "High", "Critical")
 
 CRITICAL_KEYWORDS = ("down", "outage", "data loss", "security", "breach", "çöktü", "güvenlik", "veri kaybı")
 HIGH_KEYWORDS = ("urgent", "error", "failed", "blocked", "acil", "hata", "çalışmıyor")
+
+
+def _whole_word_pattern(keywords: tuple[str, ...]) -> re.Pattern[str]:
+    """A regex that finds any keyword as a whole word.
+
+    (?<!\\w) and (?!\\w) mean "no letter or digit directly before/after", so
+    "down" matches "Server is down." but not "download". Python's \\w also
+    covers Turkish letters such as ç, ğ, ı, ö, ş, ü.
+    """
+    alternatives = "|".join(re.escape(keyword) for keyword in keywords)
+    return re.compile(rf"(?<!\w)(?:{alternatives})(?!\w)")
+
+
+CRITICAL_PATTERN = _whole_word_pattern(CRITICAL_KEYWORDS)
+HIGH_PATTERN = _whole_word_pattern(HIGH_KEYWORDS)
 
 
 def _parse_timestamp(value: Any) -> datetime | None:
@@ -40,13 +56,13 @@ def calculate_priority(ticket: dict[str, Any], now: datetime | None = None) -> s
     raw_text = " ".join(str(ticket.get(key) or "") for key in ("title", "description", "category"))
     texts = _lowercase_variants(raw_text)
 
-    def contains_any(keywords: tuple[str, ...]) -> bool:
-        return any(word in text for text in texts for word in keywords)
+    def contains_any(pattern: re.Pattern[str]) -> bool:
+        return any(pattern.search(text) for text in texts)
 
-    if contains_any(CRITICAL_KEYWORDS):
+    if contains_any(CRITICAL_PATTERN):
         return "Critical"
 
-    if contains_any(HIGH_KEYWORDS) or category in ("billing", "access", "permissions"):
+    if contains_any(HIGH_PATTERN) or category in ("billing", "access", "permissions"):
         return "High"
 
     created_dt = _parse_timestamp(ticket.get("created_at"))
