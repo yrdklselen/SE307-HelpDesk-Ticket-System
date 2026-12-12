@@ -129,7 +129,10 @@
               <label for="agent">Assign to</label>
               {% if agents %}
                 <div class="inline-control">
-                  <select id="agent" name="agent_id" class="select">
+                  {# Nothing is preselected unless the ticket's current agent is in the list. #}
+                  {% set current_listed = agents|selectattr("id", "equalto", ticket.assigned_to)|list %}
+                  <select id="agent" name="agent_id" class="select" required>
+                    <option value="" disabled{% if not current_listed %} selected{% endif %}>Choose an agent</option>
                     {% for agent in agents %}
                       <option value="{{ agent.id }}" {% if agent.id == ticket.assigned_to %}selected{% endif %}>{{ agent.username }}</option>
                     {% endfor %}

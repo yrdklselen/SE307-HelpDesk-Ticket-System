@@ -269,4 +269,4 @@ All changes are reviewed and integrated into the main branch through pull reques
 
 ## 14. Project Status
 
-All planned modules and features are implemented and integrated into the Flask application. They are covered by 172 automated tests that use temporary databases. The dashboard is the only part still awaiting the instructor's approval as the additional feature.
+All planned modules and features are implemented and integrated into the Flask application. They are covered by 273 automated tests that use temporary databases. The dashboard is the only part still awaiting the instructor's approval as the additional feature.

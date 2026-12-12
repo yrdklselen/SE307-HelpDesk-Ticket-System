@@ -369,6 +369,16 @@ def dashboard():
 
 # ---------------------------------------------------------------- tickets
 
+def search_text(value):
+    """Lowercase text for case-insensitive search in English and Turkish.
+
+    All forms of the letter i (I, İ, i, ı) are treated as the same letter, so
+    "yazıcı" finds "YAZICI" and "printer" still finds "PRINTER".
+    """
+    text = str(value or "")
+    return text.replace("İ", "i").replace("I", "i").replace("ı", "i").lower()
+
+
 def get_filtered_tickets():
     """Read the ticket filters from the URL and return (filters, ticket_rows).
     Shared by the ticket list and the CSV export so both always match."""
@@ -404,12 +414,17 @@ def get_filtered_tickets():
         status=filters["status"] or None,
         priority=filters["priority"] or None,
         category=filters["category"] or None,
-        search=filters["q"] or None,
         created_by=created_by,
         assigned_to=assigned_to,
     )
     if only_unassigned:
         ticket_rows = [row for row in ticket_rows if row["assigned_to"] is None]
+    if filters["q"]:
+        # Searched here instead of with SQL LIKE, which ignores case only for
+        # English letters ("şifre" would not find "Şifre").
+        query = search_text(filters["q"])
+        ticket_rows = [row for row in ticket_rows
+                       if query in search_text(row["title"]) or query in search_text(row["description"])]
     return filters, ticket_rows
 
 

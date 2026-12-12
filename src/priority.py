@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timezone
 from typing import Any
 
@@ -6,6 +7,21 @@ VALID_PRIORITIES = ("Low", "Medium", "High", "Critical")
 
 CRITICAL_KEYWORDS = ("down", "outage", "data loss", "security", "breach", "çöktü", "güvenlik", "veri kaybı")
 HIGH_KEYWORDS = ("urgent", "error", "failed", "blocked", "acil", "hata", "çalışmıyor")
+
+
+def _whole_word_pattern(keywords: tuple[str, ...]) -> re.Pattern[str]:
+    """A regex that finds any keyword as a whole word.
+
+    (?<!\\w) and (?!\\w) mean "no letter or digit directly before/after", so
+    "down" matches "Server is down." but not "download". Python's \\w also
+    covers Turkish letters such as ç, ğ, ı, ö, ş, ü.
+    """
+    alternatives = "|".join(re.escape(keyword) for keyword in keywords)
+    return re.compile(rf"(?<!\w)(?:{alternatives})(?!\w)")
+
+
+CRITICAL_PATTERN = _whole_word_pattern(CRITICAL_KEYWORDS)
+HIGH_PATTERN = _whole_word_pattern(HIGH_KEYWORDS)
 
 
 def _parse_timestamp(value: Any) -> datetime | None:
@@ -24,16 +40,29 @@ def _parse_timestamp(value: Any) -> datetime | None:
     return dt.astimezone(timezone.utc)
 
 
-def calculate_priority(ticket: dict[str, Any], now: datetime | None = None) -> str:
-    title = str(ticket.get("title") or "").lower()
-    description = str(ticket.get("description") or "").lower()
-    category = str(ticket.get("category") or "").lower()
-    text = f"{title} {description} {category}"
+def _lowercase_variants(text: str) -> tuple[str, ...]:
+    """Lowercase text for keyword matching, for English and Turkish.
 
-    if any(word in text for word in CRITICAL_KEYWORDS):
+    str.lower() turns "İ" into "i" + a combining dot and "I" into "i", so
+    "ACİL" or "KAYBI" would never match "acil" or "kaybı". Capital "I" is
+    "i" in English but "ı" in Turkish, so both readings are returned.
+    """
+    text = text.replace("İ", "i")
+    return text.lower(), text.replace("I", "ı").lower()
+
+
+def calculate_priority(ticket: dict[str, Any], now: datetime | None = None) -> str:
+    category = str(ticket.get("category") or "").lower()
+    raw_text = " ".join(str(ticket.get(key) or "") for key in ("title", "description", "category"))
+    texts = _lowercase_variants(raw_text)
+
+    def contains_any(pattern: re.Pattern[str]) -> bool:
+        return any(pattern.search(text) for text in texts)
+
+    if contains_any(CRITICAL_PATTERN):
         return "Critical"
 
-    if any(word in text for word in HIGH_KEYWORDS) or category in ("billing", "access", "permissions"):
+    if contains_any(HIGH_PATTERN) or category in ("billing", "access", "permissions"):
         return "High"
 
     created_dt = _parse_timestamp(ticket.get("created_at"))
